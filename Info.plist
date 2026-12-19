@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>CFBundleIdentifier</key><string>local.hold-to-talk</string>
+    <key>CFBundleName</key><string>按住说话</string>
+    <key>CFBundleDisplayName</key><string>按住说话</string>
+    <key>CFBundleExecutable</key><string>hold-to-talk</string>
+    <key>CFBundlePackageType</key><string>APPL</string>
+    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>LSMinimumSystemVersion</key><string>26.0</string>
+    <key>LSUIElement</key><true/>
+    <key>NSMicrophoneUsageDescription</key><string>按住 Control+Option+空格时听你说话。声音只在内存里，不存盘。</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>用这台 Mac 自带的听写把你的话变成字。</string>
+</dict>
+</plist>
