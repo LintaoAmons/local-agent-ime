@@ -1,0 +1,6 @@
+# 第一步对照用的示例词表
+go backend
+workspace
+send input
+地门=daemon
+service
