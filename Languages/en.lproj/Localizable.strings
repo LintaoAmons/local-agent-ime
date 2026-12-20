@@ -8,7 +8,7 @@
 "Raw text copied, polishing" = "Raw text copied, polishing";
 "Polished text copied" = "Polished text copied";
 "Pasted at the cursor" = "Pasted at the cursor";
-"No Accessibility permission. Copied instead." = "No Accessibility permission. Copied instead.";
+"Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V." = "Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V.";
 "Polishing failed. The raw text is in the clipboard." = "Polishing failed. The raw text is in the clipboard.";
 "Updating the glossary" = "Updating the glossary";
 "Saved: %@" = "Saved: %@";

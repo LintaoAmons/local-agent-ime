@@ -13,7 +13,7 @@ Speak English, Mandarin, or Mandarin with English terms mixed in. There is nothi
 - Speech is recognized on your Mac by the system's own dictation model. Audio stays in memory and is never written to disk.
 - An English and a Mandarin recognizer hear the same audio. When neither is sure, which is typical of mixed speech, what both of them heard goes to the polishing step.
 - The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If that fails or takes over 15 seconds, the raw text stays in the clipboard.
-- Optionally, the polished text is also pasted at the cursor. It never presses Return.
+- The polished text is also typed at the cursor, by pressing Command+V for you. It never presses Return. To only copy, turn off Paste at Cursor in the menu.
 - A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.
 
 ## Languages
@@ -50,7 +50,7 @@ To add a language, add files only, no code:
 ## Permissions
 
 - **Microphone** (required): asked the first time you hold the keys. Allow it, then hold them again.
-- **Accessibility** (optional): only needed for pasting at the cursor, which is off by default.
+- **Accessibility**: needed to type at the cursor. The app asks at launch while this is on and the permission is missing. Without it, the text is only copied and the app tells you so.
 
 ## Build from source
 
@@ -93,7 +93,7 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 **安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。
 
-**授权**：麦克风必须给，第一次按住键时会问，允许后再按一次。辅助功能只有打开「直接打到光标处」才需要。
+**授权**：麦克风必须给，第一次按住键时会问，允许后再按一次。辅助功能用来直接打到光标处(默认开)，没给时启动会提示，文字只进剪贴板；不想要就在菜单里关掉。
 
 **从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`，再 `open "build/Local Agent IME.app"`。自己编译的是临时签名，每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
 

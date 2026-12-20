@@ -8,7 +8,7 @@
 "Raw text copied, polishing" = "原話已拷貝，潤飾中";
 "Polished text copied" = "潤飾稿已拷貝";
 "Pasted at the cursor" = "已貼到游標處";
-"No Accessibility permission. Copied instead." = "沒有輔助使用權限，已改為拷貝";
+"Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V." = "沒有輸入：請到「系統設定 > 隱私權與安全性 > 輔助使用」允許 Local Agent IME。已拷貝，請按 Command+V。";
 "Polishing failed. The raw text is in the clipboard." = "潤飾沒有成功，剪貼板裡是原話";
 "Updating the glossary" = "正在更新詞彙表";
 "Saved: %@" = "已記下：%@";

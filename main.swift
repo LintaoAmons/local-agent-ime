@@ -885,8 +885,10 @@ final class Controller {
             copy(polished)
             if permitted { world.paste() }
             if listening == nil { world.ding() }   // 正在录下一句时不响, 免得录进去
-            settle(permitted ? L("Pasted at the cursor")
-                   : typeAtCursor ? L("No Accessibility permission. Copied instead.") : L("Polished text copied"))
+            if typeAtCursor, !permitted {
+                return settle(L("Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V."), for: 8)
+            }
+            settle(permitted ? L("Pasted at the cursor") : L("Polished text copied"))
         }
     }
 
@@ -930,7 +932,10 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try folder.prepare()
         }
         controller = Controller(folder: folder, polisher: Polisher(folder: folder), world: Surroundings())
+        UserDefaults.standard.register(defaults: [Self.typeKey: true])   // 默认打到光标处, 人关掉过就听人的
         controller.typeAtCursor = UserDefaults.standard.bool(forKey: Self.typeKey)
+        // 没有权限就打不出字, 启动时由系统弹框说清楚, 不等人发现要自己粘贴
+        if controller.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
         controller.onListening = { [weak self] in self?.setIcon(listening: $0) }
         setIcon(listening: false)
         let menu = NSMenu()
