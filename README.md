@@ -8,6 +8,43 @@ Speak English, Mandarin, or Mandarin with English terms mixed in. One built-in m
 
 [Website](https://local-agent-ime.pages.dev) | [中文说明](#中文说明)
 
+## What problem it solves
+
+You want to talk instead of type on a company-managed computer, and neither usual option fits:
+
+- **The dictation built into macOS** works in one language at a time: with several set up, you [switch between them](https://support.apple.com/guide/mac-help/use-dictation-mh40584/mac) as you go. Mandarin with English terms mixed in comes out garbled, and what you get is spoken language, not something you would send.
+- **Many good voice typing apps** send your voice and text to their own cloud. Your company may not let you install them or sign in.
+
+Local Agent IME recognizes speech on your Mac, with a built-in model that handles mixed Mandarin and English and needs no internet. It leaves the polishing to the agent you are already allowed to use on that computer, currently Claude Code, and types the result at the cursor. If you already use Claude Code, that adds no new outside service and no new account.
+
+In one sentence: on a computer where cloud voice tools are not an option, it uses the agent you are already allowed to use to turn casual, mixed-language speech into clean text.
+
+Polishing is not local: the recognized text, but never the audio, goes to the service your Claude Code is signed in to. See [Data and privacy](#data-and-privacy).
+
+## How it compares
+
+Three well-known apps, according to their own websites and documentation, checked on 2026-12-20. We did not test them side by side. Prices are in US dollars and may have changed.
+
+| | Local Agent IME | Typeless | Wispr Flow | Superwhisper |
+| --- | --- | --- | --- | --- |
+| Where speech is recognized | On your Mac | [Cloud](https://www.typeless.com/data-controls) | [Cloud](https://wisprflow.ai/data-controls) | [Cloud or on your device](https://superwhisper.com/docs/get-started/choose-your-model.md), your choice |
+| What polishes the text | Your own Claude Code (Sonnet), in the cloud | [Cloud models from providers such as Microsoft and Google](https://www.typeless.com/data-controls) | [Large language models](https://wisprflow.ai/terms-of-service), including [third-party ones](https://wisprflow.ai/data-controls); we found no names on these pages | [Its own cloud model, or Claude, GPT, Gemini and others; an on-device model for English only](https://superwhisper.com/docs/models/language.md). [Your own API keys](https://superwhisper.com/docs/billing/plans.md) also work |
+| Account | None for the app; Claude Code must be signed in for polishing | [Required](https://www.typeless.com/terms) | [Required](https://docs.wisprflow.ai/articles/2772472373-what-is-flow) | [Company plan: sign in with a work email](https://superwhisper.com/docs/enterprise/activate.md). Personal use: not stated on the pages we checked |
+| Internet | Only for polishing | Needed, as [transcription is in the cloud](https://www.typeless.com/data-controls) | [Needed](https://docs.wisprflow.ai/articles/2772472373-what-is-flow) | [Not needed with local models](https://superwhisper.com/docs/get-started/introduction.md) |
+| Mandarin and English in one sentence | Yes, the model is built for it | [Says you can mix languages](https://www.typeless.com/); this pair is not mentioned | [Detects one language per dictation; mixed speech is "less reliable"](https://docs.wisprflow.ai/articles/4048537120-what-to-expect-from-flow-accuracy-and-known-limitations) | [Possible with automatic detection and a vocabulary hint](https://superwhisper.com/docs/common-issues/language-detection.md); this pair is not mentioned |
+| Price | Free; polishing counts toward your Claude Code usage | [Free with a word limit; Pro $30 a month, or $12 a month billed yearly](https://www.typeless.com/pricing) | [Free with a weekly word limit; Pro $15 a month, or $12 a month billed yearly](https://wisprflow.ai/pricing) | [Free with local Whisper models and no AI polishing; Pro $8.49 a month, $84.99 a year or $249.99 once](https://superwhisper.com/docs/billing/plans.md) |
+| Open source | Yes, MIT | No ([terms](https://www.typeless.com/terms)) | No ([terms](https://wisprflow.ai/terms-of-service)) | No ([terms](https://superwhisper.com/terms)) |
+
+Where the others are ahead:
+
+- **Platforms**: all three also run on Windows, Linux, iPhone and Android. This app needs a Mac with Apple silicon and macOS 26.
+- **Languages**: each lists 100 or more. This app understands English and Mandarin only.
+- **Choice of polishing**: this app works with Claude Code only. Superwhisper lets you pick from many models, and can polish English without internet.
+- **Features**: for example, Typeless and Wispr Flow adapt the tone to the app you are writing in, and Wispr Flow and Superwhisper take meeting notes. This app does neither.
+- **Company support**: all three offer business plans with single sign-on and support. This is a small open-source project without either.
+
+If your company allows one of them, it may well suit you better. If you need everything to stay on the device, polishing included, this app cannot do that.
+
 ## How it works
 
 - Speech is recognized on your Mac by a model that ships inside the app ([X-ASR](https://github.com/Gilgamesh-J/X-ASR), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)). Audio stays in memory and is never written to disk.
@@ -121,6 +158,26 @@ The app also contains work by others, under their own licenses:
 ## 中文说明
 
 Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系统的输入法列表里。按住 Control+Option+空格说话(键可以换)，松开后原话进剪贴板，一两秒后换成润色稿。识别用应用自带的模型，在本机运行，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
+
+**解决什么问题**：在公司受管控的电脑上想用说话代替打字，两条常见的路都不好走。系统自带的听写一次只认一种语言，要自己切换，中英混说就乱，出来的还是口语原话；很多好用的语音输入工具要把声音和文字传到它们的云端，公司可能不让装、不让登录。本工具在本机识别，自带听得懂中英混说的模型，识别不联网；润色交给这台电脑上你已经被允许用的 agent(现在是 Claude Code)，结果直接打到光标处。已经在用 Claude Code 的话，不新增外部服务和账号。
+
+一句话：在不能用云端语音工具的电脑上，用你已经被允许的 agent，把随口说的中英混杂的话变成干净的文字。
+
+润色不在本机：识别出的文字(不含声音)会发给 Claude Code 登录的那个服务。
+
+**和其他软件比**：下表只依据各家官网和文档，2026-12-20 查，没有并排实测。价格是美元，可能已变。每格的出处见上面英文表里的链接。
+
+| | Local Agent IME | Typeless | Wispr Flow | Superwhisper |
+| --- | --- | --- | --- | --- |
+| 识别在哪跑 | 本机 | 云端 | 云端 | 云端或本机，自己选 |
+| 润色用什么 | 你自己的 Claude Code(Sonnet)，在云端 | 云端模型，供应商包括微软和谷歌 | 大语言模型，含第三方的；所查页面没写是哪些 | 自家云端模型，或 Claude、GPT、Gemini 等；本机模型只支持英文；也可用自己的 API 密钥 |
+| 账号 | 应用本身不要；润色要登录 Claude Code | 要 | 要 | 企业版用工作邮箱登录；个人使用未公开(所查页面没写) |
+| 联网 | 只有润色要 | 要，转写在云端 | 要 | 用本机模型时不要 |
+| 一句话里中英混说 | 支持，模型就是为此做的 | 称可以混说多种语言，没单独提中英 | 每次听写只认一种语言，混说「较不可靠」 | 用自动识别加词汇提示可以，没单独提中英 |
+| 价格 | 免费；润色计入你的 Claude Code 用量 | 免费版限字数；Pro 每月 30，按年付每月 12 | 免费版每周限字数；Pro 每月 15，按年付每月 12 | 免费版用本机 Whisper 模型，没有 AI 润色；Pro 每月 8.49、每年 84.99 或一次买断 249.99 |
+| 是否开源 | 是，MIT | 否 | 否 | 否 |
+
+我们不如它们的地方：它们都还有 Windows、Linux、iPhone 和 Android 版，我们只支持 Apple 芯片、macOS 26 以上的 Mac；它们都列出 100 种以上语言，我们只有英文和普通话；我们的润色只支持 Claude Code，Superwhisper 有很多模型可选，英文还能离线润色；Typeless 和 Wispr Flow 会按所在应用调整语气，Wispr Flow 和 Superwhisper 能做会议记录，我们都没有；它们有带单点登录和客服的企业版，我们没有。公司允许用其中一个的话，它可能更适合你；要求连润色也完全留在本机的，本工具做不到。
 
 **语言**：说英文、普通话或中英夹杂都可以，不用切换，也不用下载或设置：应用自带一个三种都听得懂的模型。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
