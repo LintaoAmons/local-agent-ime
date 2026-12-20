@@ -1,6 +1,6 @@
 // Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
 // 设计: 自带的识别模型在本机出字, 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
-// 这个文件是主流程; Recognition.swift 是识别, History.swift 是历史记录, MainWindow.swift 是主窗口。
+// 这个文件是主流程; HoldKey.swift 是按住的键, Recognition.swift 是识别, History.swift 是历史记录, MainWindow.swift 是主窗口。
 // 用 build.sh 直接 swiftc 编译; 唯一的第三方库是跑模型用的 sherpa-onnx, 静态链接。
 import AppKit
 import AVFoundation
@@ -491,35 +491,6 @@ final class Polisher {
     }
 }
 
-// MARK: - 按住键
-
-/// Control+Option+空格。Carbon 热键同时给按下和松开, 不需要辅助功能或输入监控权限。
-@MainActor
-final class HoldKey {
-    private let onPress: () -> Void, onRelease: () -> Void
-
-    init(onPress: @escaping () -> Void, onRelease: @escaping () -> Void) throws {
-        self.onPress = onPress
-        self.onRelease = onRelease
-        let kinds = [kEventHotKeyPressed, kEventHotKeyReleased].map {
-            EventTypeSpec(eventClass: OSType(kEventClassKeyboard), eventKind: UInt32($0))
-        }
-        // 随程序一直存在, 所以不留注销用的引用
-        let me = Unmanaged.passRetained(self).toOpaque()
-        InstallEventHandler(GetApplicationEventTarget(), { _, event, context in
-            let pressed = GetEventKind(event) == UInt32(kEventHotKeyPressed)
-            let key = Unmanaged<HoldKey>.fromOpaque(context!).takeUnretainedValue()
-            MainActor.assumeIsolated { pressed ? key.onPress() : key.onRelease() }
-            return noErr
-        }, kinds.count, kinds, me, nil)
-        var reference: EventHotKeyRef?
-        let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey),
-                                         EventHotKeyID(signature: 0x4C41_494D, id: 1),
-                                         GetApplicationEventTarget(), 0, &reference)
-        guard status == noErr else { throw AppError(L("Cannot register Control+Option+Space (\(String(status))). Another app may be using it.")) }
-    }
-}
-
 // MARK: - 浮标
 
 /// 屏幕右上角的黑底小字。不抢焦点, 不接鼠标, 所有桌面和全屏程序上都看得到。
@@ -559,6 +530,8 @@ final class Badge {
         panel.hidesOnDeactivate = false
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary]
     }
+
+    func hide() { panel.orderOut(nil) }
 
     /// seconds 为 nil 就一直显示到下一次 show。
     func show(_ text: String, live partial: String = "", for seconds: TimeInterval? = 2) {
@@ -614,6 +587,7 @@ struct Surroundings {
     }
     var pasteboard = NSPasteboard.general
     var cursorPermitted: () -> Bool = { Cursor.permitted }
+    var askCursorPermission: () -> Void = { Cursor.askPermission() }
     var paste: () -> Void = { Cursor.paste() }
     var ding: () -> Void = { NSSound.beep() }
     var log: (String) -> Void = { _ in }
@@ -643,6 +617,8 @@ final class Controller {
     let settings: Settings
     let history: History
     var onListening: (Bool) -> Void = { _ in }
+    private(set) lazy var holdKey = HoldKey(onPress: { [weak self] in self?.press() }, onRelease: { [weak self] in self?.release() },
+                                            onCancel: { [weak self] in self?.cancel() })
     private var listening: Recording?
     private var presses = 0
     private var latest = 0                 // 最近一句进了剪贴板的原话的序号
@@ -694,6 +670,29 @@ final class Controller {
                 settle(L("Recognition failed: \(describe(error))"), for: 5)
             }
         }
+    }
+
+    /// 按住之后发现不是要说话: 录到的不识别, 不留。
+    func cancel() {
+        guard let utterance = listening else { return }
+        listening = nil
+        onListening(false)
+        utterance.source.stop()
+        Task { _ = try? await utterance.recognition.finish() }
+        world.log("cancelled")
+        badge.hide()
+    }
+
+    /// 换按住的键。注册不上就说明原因, 仍用原来的。
+    func hold(_ shortcut: Shortcut) {
+        do {
+            try holdKey.use(shortcut)
+            settings.holdKey = shortcut
+        } catch {
+            say(describe(error), for: 5)
+            if shortcut != settings.holdKey { try? holdKey.use(settings.holdKey) }
+        }
+        if shortcut == .fn, !world.cursorPermitted() { world.askCursorPermission() }
     }
 
     /// 出字之后的一切。「纠正」或 correction 开头的是在改词表: 不进剪贴板, 不打字, 只显示会话的回话。
@@ -829,7 +828,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         item.menu = menu
         do {
             try prepared.get()
-            _ = try HoldKey(onPress: controller.press, onRelease: controller.release)
+            try controller.holdKey.use(controller.settings.holdKey)
         } catch {
             controller.say(describe(error), for: 10)
         }
@@ -837,11 +836,11 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         Task {
             // 要人点的权限启动时就一个接一个问完, 不等按住键才问, 免得第一句白说
             if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
-            if controller.settings.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
+            if controller.settings.needsAccessibility, !Cursor.permitted { Cursor.askPermission() }
             // 读不出来就退回系统听写, 设置页会写明
             do { _ = try await SpeechModel.shared.value } catch { controller.settings.modelFailure = describe(error) }
             do { try await warmUpRecognizer() } catch { return controller.say(describe(error), for: 10) }
-            if controller.settings.isFirstLaunch() { controller.say(L("Ready. Hold Control+Option+Space and speak."), for: 10) }
+            if controller.settings.isFirstLaunch() { controller.say(L("Ready. Hold \(controller.settings.holdKey.name) and speak."), for: 10) }
         }
     }
 
@@ -852,7 +851,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        buildMenu(menu, needsPermission: controller.settings.typeAtCursor && !Cursor.permitted, pid: controller.polisher.pid, target: self)
+        buildMenu(menu, needsPermission: controller.settings.needsAccessibility && !Cursor.permitted, holdKey: controller.settings.holdKey, pid: controller.polisher.pid, target: self)
     }
 
     /// 已经开着时再打开一次(双击图标), 就把主窗口拿出来, 免得人以为没反应。
@@ -879,14 +878,15 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 @MainActor
-private func buildMenu(_ menu: NSMenu, needsPermission: Bool, pid: pid_t?, target: MenuBarApp?) {
+private func buildMenu(_ menu: NSMenu, needsPermission: Bool, holdKey: Shortcut, pid: pid_t?, target: MenuBarApp?) {
     menu.removeAllItems()
     func add(_ title: String, _ action: Selector?) {
         menu.addItem(withTitle: title, action: action, keyEquivalent: "").target =
             action == #selector(NSApplication.terminate) ? NSApp : target
     }
     if needsPermission {
-        add(L("Cannot type at the cursor. Allow Accessibility…"), #selector(MenuBarApp.askPermission))
+        add(holdKey == .fn ? L("The Fn key does not work yet. Allow Accessibility…") : L("Cannot type at the cursor. Allow Accessibility…"),
+            #selector(MenuBarApp.askPermission))
         menu.addItem(.separator())
     }
     add(L("History…"), #selector(MenuBarApp.openHistory))
@@ -932,10 +932,17 @@ final class FileSource: AudioSource {
     func stop() { task?.cancel() }
 }
 
-/// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [-AppleLanguages '(zh-Hans)'] 动作...
+struct SilentSource: AudioSource {
+    func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {}
+    func stop() {}
+}
+
+/// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [--defaults 存设置的名字] [-AppleFnUsageType 假装的地球仪键设置] [-AppleLanguages '(zh-Hans)'] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
 ///       | kill | reload | menu | typing:on/off | ax:on/off | sleep:秒
 ///       | edit:改成什么(改最近一条) | clear
+///       | hold:fn 或 hold:键码,修饰键(换按住的键) | other(按住 Fn 时又按了别的键) | pasted(按住 Fn 时本程序按了 Command+V)
+///       | record:键码,修饰标志/键码,修饰标志(录一个新键时依次按下的键)
 ///       | history | oldest | settings | session(这四个打开主窗口, 给了 --shots 就截图)
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
 @MainActor
@@ -949,6 +956,8 @@ func runTest(_ arguments: [String]) async throws {
     _ = option("-AppleLanguages")   // 系统自己会读它, 这里只是不当成动作
     let limit = option("--limit").flatMap(Int.init) ?? 20000
     let shots = option("--shots").map { URL(fileURLWithPath: $0) }
+    let store = option("--defaults").flatMap(UserDefaults.init(suiteName:))
+    _ = option("-AppleFnUsageType")  // 同上: 读系统的地球仪键设置时会先看到它
     let folder = DataFolder(url: URL(fileURLWithPath: arguments.removeFirst()))
     try folder.prepare()
 
@@ -973,18 +982,27 @@ func runTest(_ arguments: [String]) async throws {
     world.cursorPermitted = { permitted }
     world.paste = { log("press Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
     world.ding = { log("ding") }
+    world.askCursorPermission = { log("ask for Accessibility") }
     world.log = { text in
         log(text)
         DispatchQueue.main.async { shoot(controller.badge.view) }
     }
     controller = Controller(folder: folder, polisher: Polisher(folder: folder, characterLimit: limit),
-                            settings: Settings(store: nil), world: world)
+                            settings: Settings(store: store), world: world)
     controller.settings.typeAtCursor = false
     try controller.history.adopt(folder.oldHistory)
     let window = MainWindow(controller)
     world.pasteboard.setString("original content", forType: .string)
-    _ = try HoldKey(onPress: { log("key down"); controller.press() }, onRelease: { log("key up"); controller.release() })
+    try controller.holdKey.use(controller.settings.holdKey)
+    /// 从系统那一层往下都是真的。Fn 的事件直接交给监听的处理函数, 不发到系统里, 免得惊动正在用的窗口。
     func key(_ kind: Int) {
+        log(kind == kEventHotKeyPressed ? "key down" : "key up")
+        if controller.settings.holdKey == .fn {
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_Function), keyDown: true)!
+            event.type = .flagsChanged
+            event.flags = kind == kEventHotKeyPressed ? .maskSecondaryFn : []
+            return controller.holdKey.hear(.flagsChanged, event)
+        }
         var event: EventRef?
         CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kind), GetCurrentEventTime(), 0, &event)
         SendEventToEventTarget(event, GetApplicationEventTarget())
@@ -1012,9 +1030,36 @@ func runTest(_ arguments: [String]) async throws {
         switch parts[0] {
         case "typing": controller.settings.typeAtCursor = value == "on"
         case "ax": permitted = value == "on"
+        case "hold":
+            let pair = value.split(separator: ",").compactMap { Int($0) }
+            controller.hold(value == "fn" ? .fn : Shortcut(keyCode: pair[0], modifiers: pair[1]))
+            log("hold key: \(controller.settings.holdKey.name), clash: \(Clash.with(controller.settings.holdKey)?.text ?? "none")")
+        case "record":   // 往本程序自己的事件队列里放按键, 走真的录键过程
+            let recorder = ShortcutRecorder()
+            var recorded: Shortcut??
+            recorder.start { recorded = .some($0) }
+            for press in value.split(separator: "/") {
+                let pair = press.split(separator: ",").compactMap { UInt($0) }
+                let isFn = pair[0] == UInt(kVK_Function)
+                NSApp.postEvent(NSEvent.keyEvent(with: isFn ? .flagsChanged : .keyDown, location: .zero, modifierFlags: .init(rawValue: pair[1]),
+                                                 timestamp: 0, windowNumber: window.window.windowNumber, context: nil, characters: "", charactersIgnoringModifiers: "",
+                                                 isARepeat: false, keyCode: UInt16(pair[0]))!, atStart: false)
+                try await Task.sleep(for: .milliseconds(100))
+                log("recorded: \(recorded.map { $0?.name ?? "cancelled" } ?? "still waiting"), hint: \(recorder.hint ?? "none")")
+            }
+            recorder.cancel()
+        case "other", "pasted":
+            controller.world.makeSource = { SilentSource() }
+            key(kEventHotKeyPressed)
+            let event = CGEvent(keyboardEventSource: nil, virtualKey: CGKeyCode(kVK_ANSI_V), keyDown: true)!
+            event.setIntegerValueField(.eventSourceUnixProcessID, value: parts[0] == "pasted" ? Int64(getpid()) : 0)
+            controller.holdKey.hear(.keyDown, event)
+            key(kEventHotKeyReleased)
+            try await until("this press to settle") { controller.unfinished == 0 }
+            controller.world.makeSource = { source }
         case "menu":
             let menu = NSMenu()
-            buildMenu(menu, needsPermission: controller.settings.typeAtCursor && !permitted, pid: controller.polisher.pid, target: nil)
+            buildMenu(menu, needsPermission: controller.settings.needsAccessibility && !permitted, holdKey: controller.settings.holdKey, pid: controller.polisher.pid, target: nil)
             for item in menu.items { log(item.isSeparatorItem ? "----" : item.title) }
         case "edit":
             try controller.edit(controller.history.all.last!.id, to: value)

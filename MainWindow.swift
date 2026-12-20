@@ -8,14 +8,20 @@ import SwiftUI
 @MainActor
 final class Settings: ObservableObject {
     @Published var typeAtCursor: Bool { didSet { store?.set(typeAtCursor, forKey: "typeAtCursor") } }
+    @Published var holdKey: Shortcut {
+        didSet { holdKey == .standard ? store?.removeObject(forKey: "holdKey") : store?.set(holdKey.stored, forKey: "holdKey") }
+    }
+    @Published var clash: Clash?
     @Published var permitted = true
     @Published var startsAtLogin = false
     /// 自带的模型没读出来的原因, 这时用的是系统听写。
     @Published var modelFailure: String?
     private let store: UserDefaults?
+    var needsAccessibility: Bool { typeAtCursor || holdKey == .fn }
 
     init(store: UserDefaults?) {
         self.store = store
+        holdKey = Shortcut(stored: store?.object(forKey: "holdKey")) ?? .standard
         typeAtCursor = store?.object(forKey: "typeAtCursor") as? Bool ?? true   // 默认打到光标处, 人关掉过就听人的
     }
 
@@ -55,7 +61,7 @@ final class MainWindow {
         let controller: Controller
         var body: some View {
             TabView(selection: $selection.tab) {
-                HistoryView(history: controller.history, controller: controller)
+                HistoryView(history: controller.history, settings: controller.settings, controller: controller)
                     .tabItem { Text(L("History")) }.tag(Tab.history)
                 SettingsView(settings: controller.settings, log: controller.polisher.log, controller: controller)
                     .tabItem { Text(L("Settings")) }.tag(Tab.settings)
@@ -89,6 +95,7 @@ func editingMenu() -> NSMenu {
 
 private struct HistoryView: View {
     @ObservedObject var history: History
+    @ObservedObject var settings: Settings
     let controller: Controller
     @State private var search = ""
 
@@ -114,7 +121,7 @@ private struct HistoryView: View {
             }
             .font(.headline).padding(.horizontal, 16)
             if shown.isEmpty {
-                Text(search.isEmpty ? L("Nothing here yet. Hold Control+Option+Space and speak.") : L("No match"))
+                Text(search.isEmpty ? L("Nothing here yet. Hold \(settings.holdKey.name) and speak.") : L("No match"))
                     .foregroundStyle(.secondary).frame(maxWidth: .infinity, maxHeight: .infinity)
             } else {
                 List(shown) { Row(utterance: $0, controller: controller) }
@@ -194,10 +201,12 @@ private struct SettingsView: View {
     @ObservedObject var log: SessionLog
     let controller: Controller
     @State private var clearing = false
+    @StateObject private var recorder = ShortcutRecorder()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
     var body: some View {
         Form {
+            Section { holdKey }
             Section {
                 Picker(L("Polished text"), selection: $settings.typeAtCursor) {
                     Text(L("Type at the cursor")).tag(true)
@@ -259,10 +268,51 @@ private struct SettingsView: View {
             Button(L("Cancel"), role: .cancel) {}
         }
         .onAppear(perform: refresh)
+        .onDisappear(perform: recorder.cancel)
+        .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in recorder.cancel() }
         .onReceive(tick) { _ in refresh() }   // 人在系统设置里勾上权限, 这里一秒内跟上
     }
 
+    @ViewBuilder private var holdKey: some View {
+        LabeledContent(L("Key to hold while speaking")) {
+            Text(recorder.recording ? L("Press the new keys, or Esc to cancel") : settings.holdKey.name)
+                .foregroundStyle(recorder.recording ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary))
+        }
+        HStack {
+            Button(recorder.recording ? L("Cancel") : L("Record Shortcut…")) {
+                if recorder.recording { return recorder.cancel() }
+                controller.holdKey.stop()   // 不然按到现在用的键就开始录音了
+                recorder.start { choose($0 ?? settings.holdKey) }
+            }
+            Button(L("Use Fn (Globe)")) { choose(.fn) }.disabled(recorder.recording || settings.holdKey == .fn)
+            Button(L("Restore Default")) { choose(.standard) }.disabled(recorder.recording || settings.holdKey == .standard)
+        }
+        if let hint = recorder.hint { Text(hint).foregroundStyle(.red) }
+        if settings.holdKey == .fn, !settings.permitted {
+            HStack {
+                Text(L("Accessibility permission is missing, so the Fn key does not work yet.")).foregroundStyle(.red)
+                Button(L("Allow…")) { Cursor.askPermission() }
+            }
+        }
+        if let clash = settings.clash {
+            HStack {
+                Text(clash.text).foregroundStyle(.orange)
+                if clash.inKeyboardSettings {
+                    Spacer()
+                    Button(L("Open Keyboard Settings…"), action: Clash.openKeyboardSettings)
+                }
+            }
+        }
+    }
+
+    private func choose(_ shortcut: Shortcut) {
+        controller.hold(shortcut)
+        refresh()
+    }
+
     private func refresh() {
+        let clash = Clash.with(settings.holdKey)   // 人在系统设置里改好了, 这里也一秒内跟上
+        if settings.clash != clash { settings.clash = clash }
         if NSApp.isActive { controller.polisher.recheck() }   // 窗口关着时不去反复起进程
         let permitted = controller.world.cursorPermitted(), login = SMAppService.mainApp.status == .enabled
         if settings.permitted != permitted { settings.permitted = permitted }

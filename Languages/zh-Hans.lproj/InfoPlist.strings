@@ -1,3 +1,3 @@
 /* Shown by macOS when it asks for permission. */
-NSMicrophoneUsageDescription = "按住 Control+Option+空格时听你说话。声音只在内存里，不存盘。";
+NSMicrophoneUsageDescription = "按住说话键时听你说话。声音只在内存里，不存盘。";
 NSSpeechRecognitionUsageDescription = "用这台 Mac 自带的听写把你的话变成字。";

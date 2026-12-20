@@ -3,7 +3,7 @@
 /* Badge, top right of the screen */
 "Starting a new session" = "正在换新会话";
 "New session ready" = "新会话好了";
-"Ready. Hold Control+Option+Space and speak." = "可以用了。按住 Control+Option+空格说话。";
+"Ready. Hold %@ and speak." = "可以用了。按住 %@ 说话。";
 "The speech model did not load. Please download the app again." = "识别模型没读出来，请重新下载应用";
 "%@ is missing" = "缺少 %@";
 "The speech model could not be read" = "识别模型读不出来";
@@ -26,7 +26,7 @@
 "No microphone permission. Allow it, then hold the keys again." = "没有麦克风权限，允许之后再按一次";
 "Cannot open the microphone: %@" = "麦克风打不开：%@";
 "No microphone available" = "没有可用的麦克风";
-"Cannot register Control+Option+Space (%@). Another app may be using it." = "Control+Option+空格注册不上(%@)，可能被别的程序占了";
+"Cannot register %@ (%@). Another app may be using it." = "%@ 注册不上(%@)，可能被别的程序占了";
 "Could not change Start at Login: %@" = "登录时自动启动没设成：%@";
 "The recognizer offered no usable audio format" = "识别器没有给出可用的声音格式";
 "Cannot convert audio from %@ to %@" = "声音格式转不了：%@ 到 %@";
@@ -51,7 +51,7 @@
 "Search" = "搜索";
 "Recognized" = "识别原文";
 "Polished, click to edit" = "润色后，点一下可以改";
-"Nothing here yet. Hold Control+Option+Space and speak." = "还没有记录。按住 Control+Option+空格说句话。";
+"Nothing here yet. Hold %@ and speak." = "还没有记录。按住 %@ 说句话。";
 "No match" = "没有找到";
 "typed at the cursor" = "已打到光标处";
 "edited by you" = "你改过";
@@ -121,3 +121,27 @@
 "Recorded %@ s, peak level %@, text ready %@ s after the end" = "录音 %@ 秒，最大音量 %@，从结束到出字 %@ 秒";
 "Same audio without the glossary:" = "同一段声音不带词表：";
 "Failed: %@" = "失败：%@";
+
+/* Settings, the key to hold */
+"Space" = "空格";
+"Fn (Globe)" = "Fn(地球仪键)";
+"Key to hold while speaking" = "按住说话的键";
+"Press the new keys, or Esc to cancel" = "请按新的组合键，按 Esc 取消";
+"Record Shortcut…" = "录一个组合键…";
+"Use Fn (Globe)" = "用 Fn(地球仪键)";
+"Restore Default" = "恢复默认";
+"Fn only works by itself, not together with other keys." = "Fn 只能单独用，不能和别的键组合。";
+"Add Control, Option or Command, otherwise you could not type that key any more." = "请加上 Control、Option 或 Command，不然这个键就打不了字了。";
+"Accessibility permission is missing, so the Fn key does not work yet." = "没有辅助功能权限，Fn 键还不能用。";
+"The Fn key does not work yet. Allow Accessibility…" = "Fn 键还不能用，点这里去给辅助功能权限…";
+"Open Keyboard Settings…" = "打开键盘设置…";
+"Change Input Source" = "更改输入法";
+"Show Emoji & Symbols" = "显示表情与符号";
+"Start Dictation" = "开始听写";
+"macOS also reacts to this key: “Press Globe key to” is set to “%@”. In Keyboard settings, change it to “Do Nothing”." = "系统也在用这个键：「按下地球仪键时」现在是「%@」。请到键盘设置里改成「不执行任何操作」。";
+"macOS also reacts to this key, for example by changing the input source or showing emoji. In Keyboard settings, set “Press Globe key to” to “Do Nothing”." = "系统也在用这个键，例如更改输入法或显示表情。请到键盘设置里，把「按下地球仪键时」改成「不执行任何操作」。";
+"macOS also uses %@ to switch input sources. If that gets in the way, turn it off in Keyboard settings > Keyboard Shortcuts > Input Sources, or pick another key." = "系统也用 %@ 切换输入法。如果互相干扰，请到「键盘设置，键盘快捷键，输入法」里关掉它，或者换一个键。";
+"macOS already uses %@. Turn it off in Keyboard settings > Keyboard Shortcuts, or pick another key." = "系统已经在用 %@。请到「键盘设置，键盘快捷键」里关掉它，或者换一个键。";
+"Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key." = "Raycast、Alfred、ChatGPT 也常用 %@。装了其中一个的话，请在它那边改掉，或者换一个键。";
+"Many apps have shortcuts like %@. While it is chosen here, other apps will not get it." = "很多应用有 %@ 这样的快捷键。在这里选了它，别的应用就收不到了。";
+"%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not." = "%@ 在别的应用里可能用来打特殊字符或移动光标。在这里选了它，那个用法就没有了。";

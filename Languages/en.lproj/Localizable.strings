@@ -3,7 +3,7 @@
 /* Badge, top right of the screen */
 "Starting a new session" = "Starting a new session";
 "New session ready" = "New session ready";
-"Ready. Hold Control+Option+Space and speak." = "Ready. Hold Control+Option+Space and speak.";
+"Ready. Hold %@ and speak." = "Ready. Hold %@ and speak.";
 "The speech model did not load. Please download the app again." = "The speech model did not load. Please download the app again.";
 "%@ is missing" = "%@ is missing";
 "The speech model could not be read" = "The speech model could not be read";
@@ -26,7 +26,7 @@
 "No microphone permission. Allow it, then hold the keys again." = "No microphone permission. Allow it, then hold the keys again.";
 "Cannot open the microphone: %@" = "Cannot open the microphone: %@";
 "No microphone available" = "No microphone available";
-"Cannot register Control+Option+Space (%@). Another app may be using it." = "Cannot register Control+Option+Space (%@). Another app may be using it.";
+"Cannot register %@ (%@). Another app may be using it." = "Cannot register %@ (%@). Another app may be using it.";
 "Could not change Start at Login: %@" = "Could not change Start at Login: %@";
 "The recognizer offered no usable audio format" = "The recognizer offered no usable audio format";
 "Cannot convert audio from %@ to %@" = "Cannot convert audio from %@ to %@";
@@ -51,7 +51,7 @@
 "Search" = "Search";
 "Recognized" = "Recognized";
 "Polished, click to edit" = "Polished, click to edit";
-"Nothing here yet. Hold Control+Option+Space and speak." = "Nothing here yet. Hold Control+Option+Space and speak.";
+"Nothing here yet. Hold %@ and speak." = "Nothing here yet. Hold %@ and speak.";
 "No match" = "No match";
 "typed at the cursor" = "typed at the cursor";
 "edited by you" = "edited by you";
@@ -121,3 +121,27 @@
 "Recorded %@ s, peak level %@, text ready %@ s after the end" = "Recorded %@ s, peak level %@, text ready %@ s after the end";
 "Same audio without the glossary:" = "Same audio without the glossary:";
 "Failed: %@" = "Failed: %@";
+
+/* Settings, the key to hold */
+"Space" = "Space";
+"Fn (Globe)" = "Fn (Globe)";
+"Key to hold while speaking" = "Key to hold while speaking";
+"Press the new keys, or Esc to cancel" = "Press the new keys, or Esc to cancel";
+"Record Shortcut…" = "Record Shortcut…";
+"Use Fn (Globe)" = "Use Fn (Globe)";
+"Restore Default" = "Restore Default";
+"Fn only works by itself, not together with other keys." = "Fn only works by itself, not together with other keys.";
+"Add Control, Option or Command, otherwise you could not type that key any more." = "Add Control, Option or Command, otherwise you could not type that key any more.";
+"Accessibility permission is missing, so the Fn key does not work yet." = "Accessibility permission is missing, so the Fn key does not work yet.";
+"The Fn key does not work yet. Allow Accessibility…" = "The Fn key does not work yet. Allow Accessibility…";
+"Open Keyboard Settings…" = "Open Keyboard Settings…";
+"Change Input Source" = "Change Input Source";
+"Show Emoji & Symbols" = "Show Emoji & Symbols";
+"Start Dictation" = "Start Dictation";
+"macOS also reacts to this key: “Press Globe key to” is set to “%@”. In Keyboard settings, change it to “Do Nothing”." = "macOS also reacts to this key: “Press Globe key to” is set to “%@”. In Keyboard settings, change it to “Do Nothing”.";
+"macOS also reacts to this key, for example by changing the input source or showing emoji. In Keyboard settings, set “Press Globe key to” to “Do Nothing”." = "macOS also reacts to this key, for example by changing the input source or showing emoji. In Keyboard settings, set “Press Globe key to” to “Do Nothing”.";
+"macOS also uses %@ to switch input sources. If that gets in the way, turn it off in Keyboard settings > Keyboard Shortcuts > Input Sources, or pick another key." = "macOS also uses %@ to switch input sources. If that gets in the way, turn it off in Keyboard settings > Keyboard Shortcuts > Input Sources, or pick another key.";
+"macOS already uses %@. Turn it off in Keyboard settings > Keyboard Shortcuts, or pick another key." = "macOS already uses %@. Turn it off in Keyboard settings > Keyboard Shortcuts, or pick another key.";
+"Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key." = "Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key.";
+"Many apps have shortcuts like %@. While it is chosen here, other apps will not get it." = "Many apps have shortcuts like %@. While it is chosen here, other apps will not get it.";
+"%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not." = "%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not.";
