@@ -15,7 +15,14 @@ Mac 菜单栏小程序。按住 Control+Option+空格说话，松开后原话进
 
 ## 带到另一台 Mac
 
-只需要 `main.swift`、`Info.plist`、`build.sh`、`sample-glossary.txt` 这四个文件，到那边重新编译。先在终端里跑第一步，确认能编译、能拿到麦克风、能出字：
+打好的包(Apple 芯片，macOS 26 以上，临时签名，没有公证)：
+
+    ./build.sh
+    ditto -c -k --norsrc --noextattr --noqtn --keepParent build/按住说话.app build/hold-to-talk-1.0-arm64.zip
+
+对方从网上下载后第一次打开会被系统拦下，到「系统设置，隐私与安全性」里点「仍要打开」。先移到「应用程序」再打开。
+
+不让跑打好的包时，拷 `main.swift`、`Info.plist`、`build.sh`、`sample-glossary.txt` 这四个文件过去重新编译。先在终端里跑第一步，确认能拿到麦克风、能出字：
 
     ./build/按住说话.app/Contents/MacOS/hold-to-talk --cli --glossary sample-glossary.txt
 
