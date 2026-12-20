@@ -1,6 +1,8 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"Starting a new session" = "正在開始新的工作階段";
+"New session ready" = "新的工作階段已就緒";
 "The %@ speech model is not installed. Choose Automatic in Settings." = "沒有安裝%@的語音模型，請在設定中改成自動。";
 "Listening" = "聆聽中";
 "Transcribing" = "正在轉成文字";
@@ -28,6 +30,25 @@
 "Cannot find the claude command" = "找不到 claude 指令";
 
 /* Main window */
+"Installed" = "已安裝";
+"Not installed" = "未安裝";
+"English is not installed, so English will be misheard." = "沒有安裝英文，說英文會認錯。";
+"Mandarin is not installed, so Chinese will be misheard." = "沒有安裝普通話，說中文會認錯。";
+"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "在「鍵盤」設定中捲到最下面的「聽寫」，將它打開，並在「語言」旁加入缺少的語言。下載完成後，這一頁會自動更新。";
+"Open Keyboard Settings…" = "打開鍵盤設定…";
+"Claude Session" = "Claude 工作階段";
+"Start a New Session" = "開始新的工作階段";
+"You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "這裡只能看，不能輸入，所以不會弄壞它。卡住時開始新的工作階段即可，詞彙表和歷史記錄都會保留。";
+"Instructions it was started with" = "啟動時給它的說明";
+"Sent" = "傳送的內容";
+"Replied" = "它的回覆";
+"process %@" = "程序 %@";
+"waiting" = "等待回覆";
+"%@ s" = "%@ 秒";
+"failed" = "失敗";
+"Running, process %@" = "執行中，程序 %@";
+"Starting" = "正在啟動";
+"Not running. It starts again with the next thing you say." = "未執行。下次說話時會重新啟動。";
 "History" = "歷史記錄";
 "Settings" = "設定";
 "Search" = "搜尋";
@@ -51,7 +72,6 @@
 "Speech" = "辨識語言";
 "Automatic" = "自動";
 "Automatic handles English, Mandarin and both mixed." = "自動可以辨識英文、普通話和中英夾雜。";
-"Installed models" = "已安裝的語音模型";
 "Clear History…" = "清除歷史記錄…";
 "Kept on this Mac in %@" = "儲存在這台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "要刪除所有歷史記錄嗎？刪除後無法還原。詞彙表會保留。";
@@ -69,17 +89,16 @@
 "Close Window" = "關閉視窗";
 
 /* Menu */
+"Claude session, process %@…" = "Claude 工作階段，程序 %@…";
+"Claude session not running…" = "Claude 工作階段未執行…";
 "Cannot type at the cursor. Allow Accessibility…" = "無法輸入到游標處，按這裡允許輔助使用…";
 "History…" = "歷史記錄…";
 "Settings…" = "設定…";
 "Open Glossary" = "開啟詞彙表";
 "Reload Glossary" = "重新載入詞彙表";
 "Start at Login" = "登入時自動啟動";
-"No speech model" = "沒有語音模型";
 "English" = "英文";
 "Mandarin" = "普通話";
-"Polishing session, process %@" = "潤飾工作階段，程序 %@";
-"Polishing session not running" = "潤飾工作階段未執行";
 "Quit" = "結束";
 
 /* glossary.txt headings, written once on first launch */

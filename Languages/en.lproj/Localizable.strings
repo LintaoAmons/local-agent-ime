@@ -1,6 +1,8 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"Starting a new session" = "Starting a new session";
+"New session ready" = "New session ready";
 "The %@ speech model is not installed. Choose Automatic in Settings." = "The %@ speech model is not installed. Choose Automatic in Settings.";
 "Listening" = "Listening";
 "Transcribing" = "Transcribing";
@@ -28,6 +30,25 @@
 "Cannot find the claude command" = "Cannot find the claude command";
 
 /* Main window */
+"Installed" = "Installed";
+"Not installed" = "Not installed";
+"English is not installed, so English will be misheard." = "English is not installed, so English will be misheard.";
+"Mandarin is not installed, so Chinese will be misheard." = "Mandarin is not installed, so Chinese will be misheard.";
+"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded.";
+"Open Keyboard Settings…" = "Open Keyboard Settings…";
+"Claude Session" = "Claude Session";
+"Start a New Session" = "Start a New Session";
+"You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept.";
+"Instructions it was started with" = "Instructions it was started with";
+"Sent" = "Sent";
+"Replied" = "Replied";
+"process %@" = "process %@";
+"waiting" = "waiting";
+"%@ s" = "%@ s";
+"failed" = "failed";
+"Running, process %@" = "Running, process %@";
+"Starting" = "Starting";
+"Not running. It starts again with the next thing you say." = "Not running. It starts again with the next thing you say.";
 "History" = "History";
 "Settings" = "Settings";
 "Search" = "Search";
@@ -51,7 +72,6 @@
 "Speech" = "Speech";
 "Automatic" = "Automatic";
 "Automatic handles English, Mandarin and both mixed." = "Automatic handles English, Mandarin and both mixed.";
-"Installed models" = "Installed models";
 "Clear History…" = "Clear History…";
 "Kept on this Mac in %@" = "Kept on this Mac in %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "Delete all history? This cannot be undone. The glossary is kept.";
@@ -69,17 +89,16 @@
 "Close Window" = "Close Window";
 
 /* Menu */
+"Claude session, process %@…" = "Claude session, process %@…";
+"Claude session not running…" = "Claude session not running…";
 "Cannot type at the cursor. Allow Accessibility…" = "Cannot type at the cursor. Allow Accessibility…";
 "History…" = "History…";
 "Settings…" = "Settings…";
 "Open Glossary" = "Open Glossary";
 "Reload Glossary" = "Reload Glossary";
 "Start at Login" = "Start at Login";
-"No speech model" = "No speech model";
 "English" = "English";
 "Mandarin" = "Mandarin";
-"Polishing session, process %@" = "Polishing session, process %@";
-"Polishing session not running" = "Polishing session not running";
 "Quit" = "Quit";
 
 /* glossary.txt headings, written once on first launch */

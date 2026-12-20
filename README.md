@@ -37,19 +37,21 @@ To add a language, add files only, no code:
 
 ## History and teaching it
 
-The menu opens a window with two tabs, History and Settings. History lists everything you said, newest first, with search: the recognized text on the left, the polished text on the right.
+The menu opens a window with three tabs: History, Settings and Claude Session. History lists everything you said, newest first, with search: the recognized text on the left, the polished text on the right.
 
 There are two ways to teach it:
 
 - **A word it mishears**: say "Correction, X is Y". This adds a glossary entry, which helps both recognition and polishing.
 - **How you want things written**: click the polished text in History, change it, and confirm. The session is told what you changed and follows the wording, tone and punctuation from then on. Something you add to a single sentence stays with that sentence. If the edit also fixes a misheard word, the session may add it to the glossary under "Learned".
 
+Claude Session shows whether the polishing session is running, what was sent to it and what it replied, most recent first, kept in memory only. You can watch but not type: the session is a background process that talks to the app through pipes, so there is no screen to bring up in Terminal. If it gets stuck, choose Start a New Session.
+
 Your last 20 edits are given to every new session. The session may also read the whole history by itself to look for patterns.
 
 ## Requirements
 
 - A Mac with Apple silicon, macOS 26 or later
-- The dictation models for the languages you speak: System Settings > Keyboard > Dictation, add English (US) and Mandarin (China mainland). The app never downloads a model. Settings shows which models are installed.
+- The dictation models for the languages you speak: System Settings > Keyboard > Dictation, add English (US) and Mandarin (China mainland). The app never downloads a model. Settings shows which models are installed and has a button to Keyboard settings, where Dictation is at the bottom of the page. The app also reminds you once at launch if one is missing.
 - For polishing: [Claude Code](https://code.claude.com), installed and logged in. No separate API key is needed. Without it you should still get the raw text (not tested).
 
 ## Install
@@ -100,7 +102,7 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 **语言**：说英文、普通话或中英夹杂都可以，不用切换：两个识别器同时听，用更有把握的那个，都没把握时两边听到的都交给润色。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
-**要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上你要说的语言，英文(美国)和中文(普通话)，应用不会自己下载，设置里会显示装好了哪些；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
+**要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上你要说的语言，英文(美国)和中文(普通话)，应用不会自己下载，设置里会标出缺哪种，并有按钮打开「键盘」设置，听写在那一页最下面；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
 
 **安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。
 
@@ -108,6 +110,6 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 **从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`，再 `open "build/Local Agent IME.app"`。自己编译的是临时签名，每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
 
-**历史**：菜单栏点开的窗口里有历史和设置两页。历史按时间倒序，可以搜索，左边识别原文，右边润色后。点右边的文字可以改，确认后会告诉润色会话，它以后照你的写法来；只属于某一句的内容不会带到别的话里。单个词听错，用「纠正，X 是 Y」改词表更合适，识别和润色都用得上。历史存在 `~/.local-agent-ime/history.jsonl`，只在这台 Mac 上，在设置里可以清空；但润色会话读到的内容会发给 Claude Code 登录的那个服务。
+**历史**：菜单栏点开的窗口里有历史、设置和 Claude 会话三页。Claude 会话那页能看到润色会话在不在跑、最近收发了什么，只能看，卡住了可以换一个新的。历史按时间倒序，可以搜索，左边识别原文，右边润色后。点右边的文字可以改，确认后会告诉润色会话，它以后照你的写法来；只属于某一句的内容不会带到别的话里。单个词听错，用「纠正，X 是 Y」改词表更合适，识别和润色都用得上。历史存在 `~/.local-agent-ime/history.jsonl`，只在这台 Mac 上，在设置里可以清空；但润色会话读到的内容会发给 Claude Code 登录的那个服务。
 
 **开机自启**：在设置里打开「登录时自动启动」。打开之后不要移动应用的位置。

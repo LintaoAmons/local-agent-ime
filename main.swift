@@ -84,6 +84,9 @@ struct Heard: Sendable {
     }
 }
 
+/// 这台 Mac 装好了哪种语言的模型。
+struct InstalledSpeech: Equatable { var english = true, mandarin = true }
+
 /// 一种语言的识别器。listen 每有新结果就报一次到目前为止的整段话, 结束时返回最后的。
 private struct Recognizer {
     typealias Report = @Sendable (Candidate) -> Void
@@ -173,12 +176,10 @@ final class Recognition {
         return try await task.value
     }
 
-    /// 装好了哪几种语言, 给菜单显示。
-    static func languages() async -> [String] {
+    static func installed() async -> InstalledSpeech {
         let found = (try? await Recognizer.installed()) ?? []
-        return [(\Heard.english, L("English")), (\Heard.chinese, L("Mandarin"))].compactMap { path, name in
-            found.contains { $0.language == path } ? name : nil
-        }
+        return InstalledSpeech(english: found.contains { $0.language == \Heard.english },
+                               mandarin: found.contains { $0.language == \Heard.chinese })
     }
 
     private static func run(_ audio: AsyncStream<AVAudioPCMBuffer>, terms: [String], speech: SpeechChoice,
@@ -430,11 +431,16 @@ final class PolishSession {
     private var onText: ((String) -> Void)?
     private var onTurnEnd: ((Bool) -> Void)?
     private var accept: (String) -> Bool = { _ in true }
+    private let log: SessionLog
+    private var exchange: UUID?
+    let instructions: String
     private(set) var usedCharacters = 0
     var onExit: (() -> Void)?
     var pid: pid_t { process.processIdentifier }
 
-    init(folder: DataFolder, environment: [String: String]) throws {
+    init(folder: DataFolder, environment: [String: String], log: SessionLog) throws {
+        self.log = log
+        instructions = try folder.systemPrompt()
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let path = (environment["PATH"] ?? "/usr/bin:/bin")
             + ":\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin"
@@ -444,7 +450,7 @@ final class PolishSession {
         // --no-session-persistence: 说过的话只留在 history.jsonl 里, 不在 ~/.claude 另存一份。
         process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Grep,Edit", "--permission-mode", "acceptEdits",
                              "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
-                             "--system-prompt", try folder.systemPrompt(),
+                             "--system-prompt", instructions,
                              "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
         process.currentDirectoryURL = folder.url
         process.environment = environment.merging(["PATH": path]) { $1 }
@@ -470,6 +476,7 @@ final class PolishSession {
         self.onText = onText
         onTurnEnd = onEnd
         usedCharacters += text.count
+        exchange = log.sent(text, to: pid)
         let message: [String: Any] = ["type": "user", "message": ["role": "user", "content": text]]
         do {
             try input.fileHandleForWriting.write(contentsOf: JSONSerialization.data(withJSONObject: message) + Data("\n".utf8))
@@ -496,8 +503,15 @@ final class PolishSession {
                 // 没登录、额度用完这类报错也会装成 assistant 消息, 不能当润色稿。
                 guard event["error"] == nil, let message = event["message"] as? [String: Any],
                       message["model"] as? String != "<synthetic>" else { continue }
-                for block in message["content"] as? [[String: Any]] ?? [] where block["type"] as? String == "text" {
-                    offer(block["text"] as? String ?? "")
+                for block in message["content"] as? [[String: Any]] ?? [] {
+                    if let text = block["text"] as? String {
+                        log.replied(text, in: exchange)
+                        offer(text)
+                    } else if let tool = block["name"] as? String {   // 例如 Edit glossary.txt
+                        let input = block["input"] as? [String: Any]
+                        let target = (input?["file_path"] ?? input?["path"] ?? input?["pattern"]) as? String
+                        log.replied("[\(tool)\(target.map { " " + ($0 as NSString).lastPathComponent } ?? "")]", in: exchange)
+                    }
                 }
             case "result":
                 endTurn(event["is_error"] as? Bool != true)
@@ -514,6 +528,8 @@ final class PolishSession {
     }
 
     private func endTurn(_ ok: Bool) {
+        log.ended(exchange, ok: ok)
+        exchange = nil
         let end = onTurnEnd
         onTurnEnd = nil
         onText = nil
@@ -541,8 +557,9 @@ final class Polisher {
     private let characterLimit: Int
     private let timeout: TimeInterval
     private var environment: [String: String]?
-    private var current: PolishSession?   // 在用的
-    private var next: PolishSession?      // 后台预热中的, 热好了才换上
+    let log = SessionLog()
+    private var current: PolishSession? { didSet { report() } }   // 在用的
+    private var next: PolishSession? { didSet { report() } }      // 后台预热中的, 热好了才换上
     private var ready = false             // current 热好了且手上没有活
     private var reloadDone: (() -> Void)?
     private var queue: [Job] = []
@@ -576,6 +593,11 @@ final class Polisher {
         pump()
     }
 
+    private func report() {
+        log.state = current.map { .running($0.pid) } ?? (next == nil ? .stopped : .starting)
+        if let session = current ?? next { log.instructions = session.instructions }
+    }
+
     /// 立刻换会话。热好之前旧的照常干活。
     func reload(_ done: @escaping () -> Void) {
         reloadDone = done
@@ -592,7 +614,7 @@ final class Polisher {
     /// 起新进程并喂一句开场白: 进程启动、读词表的几秒花在这里, 不花在人说的第一句上。
     private func prepareNext() {
         guard next == nil, let environment else { return }
-        guard let session = try? PolishSession(folder: folder, environment: environment) else { return failAll() }
+        guard let session = try? PolishSession(folder: folder, environment: environment, log: log) else { return failAll() }
         next = session
         let failed = { [weak self, weak session] in
             guard let self, let session, self.next === session else { return }
@@ -797,6 +819,7 @@ struct Surroundings {
     var pasteboard = NSPasteboard.general
     var cursorPermitted: () -> Bool = { Cursor.permitted }
     var paste: () -> Void = { Cursor.paste() }
+    var installedSpeech: () async -> InstalledSpeech = { await Recognition.installed() }
     var ding: () -> Void = { NSSound.beep() }
     var log: (String) -> Void = { _ in }
 }
@@ -928,7 +951,18 @@ final class Controller {
     /// 换一个会话, 不然在用的那个还记得刚清掉的话。
     func clearHistory() {
         do { try history.clear() } catch { return say(describe(error), for: 5) }
+        polisher.log.clear()
         polisher.reload { [weak self] in self?.say(L("History cleared")) }
+    }
+
+    func reloadGlossary() {
+        say(L("Reloading the glossary"))
+        polisher.reload { [weak self] in self?.say(L("Glossary reloaded")) }
+    }
+
+    func restartSession() {
+        say(L("Starting a new session"))
+        polisher.reload { [weak self] in self?.say(L("New session ready")) }
     }
 
     func toggleLogin() {
@@ -1002,7 +1036,9 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         Task {   // 先认一小段静音, 把模型读进内存, 模型没装也在这时就说
             do { try await warmUpRecognizer() } catch { controller.say(describe(error), for: 10) }
-            controller.settings.languages = await Recognition.languages()
+            controller.settings.installed = await controller.world.installedSpeech()
+            // 缺语言只提醒一次: 打开设置页, 那里写着缺什么、后果和去哪里装
+            if controller.settings.shouldRemindAboutSpeech() { openSettings() }
         }
     }
 
@@ -1024,6 +1060,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     @objc func openHistory() { window.show(.history) }
     @objc func openSettings() { window.show(.settings) }
+    @objc func openSession() { window.show(.session) }
     @objc func askPermission() { Cursor.askPermission() }
     @objc func openGlossary() {
         let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText)
@@ -1034,8 +1071,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc func reloadGlossary() {
-        controller.say(L("Reloading the glossary"))
-        controller.polisher.reload { [weak self] in self?.controller.say(L("Glossary reloaded")) }
+        controller.reloadGlossary()
     }
 }
 
@@ -1056,7 +1092,7 @@ private func buildMenu(_ menu: NSMenu, needsPermission: Bool, pid: pid_t?, targe
     add(L("Open Glossary"), #selector(MenuBarApp.openGlossary))
     add(L("Reload Glossary"), #selector(MenuBarApp.reloadGlossary))
     menu.addItem(.separator())
-    add(pid.map { L("Polishing session, process \(String($0))") } ?? L("Polishing session not running"), nil)
+    add(pid.map { L("Claude session, process \(String($0))…") } ?? L("Claude session not running…"), #selector(MenuBarApp.openSession))
     add(L("Quit"), #selector(NSApplication.terminate))
 }
 
@@ -1096,7 +1132,8 @@ final class FileSource: AudioSource {
 /// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [-AppleLanguages '(zh-Hans)'] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
 ///       | kill | reload | menu | typing:on/off | ax:on/off | speech:automatic/english/mandarin | sleep:秒
-///       | edit:改成什么(改最近一条) | clear | history | oldest | settings(后三个打开主窗口, 给了 --shots 就截图)
+///       | edit:改成什么(改最近一条) | clear | models:english/mandarin/none(假装只装了这些)
+///       | history | oldest | settings | session(这四个打开主窗口, 给了 --shots 就截图)
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
 @MainActor
 func runTest(_ arguments: [String]) async throws {
@@ -1132,6 +1169,8 @@ func runTest(_ arguments: [String]) async throws {
     world.pasteboard = NSPasteboard(name: .init("local-agent-ime-test-\(getpid())"))
     world.cursorPermitted = { permitted }
     world.paste = { log("press Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
+    var pretended: InstalledSpeech?
+    world.installedSpeech = { if let pretended { pretended } else { await Recognition.installed() } }
     world.ding = { log("ding") }
     world.log = { text in
         log(text)
@@ -1177,9 +1216,10 @@ func runTest(_ arguments: [String]) async throws {
             try controller.edit(controller.history.all.last!.id, to: value)
             try await until("the edit to settle") { controller.unfinished == 0 }
         case "clear": controller.clearHistory()
-        case "history", "oldest", "settings":
-            controller.settings.languages = await Recognition.languages()
-            window.show(parts[0] == "settings" ? .settings : .history)
+        case "models": pretended = InstalledSpeech(english: value == "english", mandarin: value == "mandarin")
+        case "history", "oldest", "settings", "session":
+            controller.settings.installed = await controller.world.installedSpeech()
+            window.show(parts[0] == "settings" ? .settings : parts[0] == "session" ? .session : .history)
             try await Task.sleep(for: .milliseconds(600))
             if parts[0] == "oldest" {
                 func scroller(_ view: NSView) -> NSScrollView? {

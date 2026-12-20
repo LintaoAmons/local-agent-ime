@@ -1,6 +1,8 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"Starting a new session" = "正在换新会话";
+"New session ready" = "新会话好了";
 "The %@ speech model is not installed. Choose Automatic in Settings." = "没装%@的语音模型，请在设置里改成自动。";
 "Listening" = "在听";
 "Transcribing" = "正在出字";
@@ -28,6 +30,25 @@
 "Cannot find the claude command" = "找不到 claude 命令";
 
 /* Main window */
+"Installed" = "已装";
+"Not installed" = "没装";
+"English is not installed, so English will be misheard." = "没装英文，说英文会认错。";
+"Mandarin is not installed, so Chinese will be misheard." = "没装普通话，说中文会认错。";
+"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "在「键盘」设置里拉到最下面的「听写」，打开它，在「语言」旁边加上缺的语言。下载完这一页会自己更新。";
+"Open Keyboard Settings…" = "打开键盘设置…";
+"Claude Session" = "Claude 会话";
+"Start a New Session" = "换一个新会话";
+"You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "这里只能看，不能打字，所以弄不坏它。卡住了就换一个新会话，词表和历史都还在。";
+"Instructions it was started with" = "启动时给它的说明";
+"Sent" = "发给它的";
+"Replied" = "它回的";
+"process %@" = "进程号 %@";
+"waiting" = "在等回复";
+"%@ s" = "%@ 秒";
+"failed" = "没成";
+"Running, process %@" = "在跑，进程号 %@";
+"Starting" = "正在启动";
+"Not running. It starts again with the next thing you say." = "没有在跑。下次说话时会重新启动。";
 "History" = "历史";
 "Settings" = "设置";
 "Search" = "搜索";
@@ -51,7 +72,6 @@
 "Speech" = "识别语言";
 "Automatic" = "自动";
 "Automatic handles English, Mandarin and both mixed." = "自动可以识别英文、普通话和中英夹杂。";
-"Installed models" = "已装的语音模型";
 "Clear History…" = "清空历史…";
 "Kept on this Mac in %@" = "存在这台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "删除全部历史？删了找不回来。词表会保留。";
@@ -69,17 +89,16 @@
 "Close Window" = "关闭窗口";
 
 /* Menu */
+"Claude session, process %@…" = "Claude 会话，进程号 %@…";
+"Claude session not running…" = "Claude 会话没有在跑…";
 "Cannot type at the cursor. Allow Accessibility…" = "打不到光标处，点这里去给辅助功能权限…";
 "History…" = "历史…";
 "Settings…" = "设置…";
 "Open Glossary" = "打开词表";
 "Reload Glossary" = "重新载入词表";
 "Start at Login" = "登录时自动启动";
-"No speech model" = "没有语音模型";
 "English" = "英文";
 "Mandarin" = "普通话";
-"Polishing session, process %@" = "润色会话进程号 %@";
-"Polishing session not running" = "润色会话没有在跑";
 "Quit" = "退出";
 
 /* glossary.txt headings, written once on first launch */

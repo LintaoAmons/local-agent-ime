@@ -1,4 +1,4 @@
-// 主窗口: History 和 Settings 两个 tab。
+// 主窗口: History, Settings, Claude Session 三个 tab。
 import AppKit
 import Combine
 import ServiceManagement
@@ -23,7 +23,7 @@ final class Settings: ObservableObject {
     @Published var speech: SpeechChoice { didSet { store?.set(speech.rawValue, forKey: "speech") } }
     @Published var permitted = true
     @Published var startsAtLogin = false
-    @Published var languages: [String] = []
+    @Published var installed = InstalledSpeech()
     private let store: UserDefaults?
 
     init(store: UserDefaults?) {
@@ -31,9 +31,20 @@ final class Settings: ObservableObject {
         typeAtCursor = store?.object(forKey: "typeAtCursor") as? Bool ?? true   // 默认打到光标处, 人关掉过就听人的
         speech = store?.string(forKey: "speech").flatMap(SpeechChoice.init) ?? .automatic
     }
+
+    /// 选定只用一种语言的人, 不提醒另一种。
+    var lacksEnglish: Bool { !installed.english && speech != .mandarin }
+    var lacksMandarin: Bool { !installed.mandarin && speech != .english }
+
+    /// 缺的情况变了才再提醒。
+    func shouldRemindAboutSpeech() -> Bool {
+        let lacking = (lacksEnglish ? "english " : "") + (lacksMandarin ? "mandarin" : "")
+        defer { store?.set(lacking, forKey: "remindedSpeech") }
+        return !lacking.isEmpty && store?.string(forKey: "remindedSpeech") != lacking
+    }
 }
 
-enum Tab: Hashable { case history, settings }
+enum Tab: Hashable { case history, settings, session }
 
 @MainActor
 final class MainWindow {
@@ -66,6 +77,8 @@ final class MainWindow {
                     .tabItem { Text(L("History")) }.tag(Tab.history)
                 SettingsView(settings: controller.settings, controller: controller)
                     .tabItem { Text(L("Settings")) }.tag(Tab.settings)
+                SessionView(log: controller.polisher.log, controller: controller)
+                    .tabItem { Text(L("Claude Session")) }.tag(Tab.session)
             }
             .padding()
         }
@@ -194,6 +207,12 @@ private struct Row: View {
 
 // MARK: - Settings
 
+/// 落在「系统设置, 键盘」。听写在那一页的最下面; 带了 Dictation 锚点, 但 macOS 27.2 上不会自己滚过去。
+@MainActor
+func openDictationSettings() {
+    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Dictation")!)
+}
+
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
     let controller: Controller
@@ -221,7 +240,18 @@ private struct SettingsView: View {
                 }
                 Text(L("Automatic handles English, Mandarin and both mixed."))
                     .font(.caption).foregroundStyle(.secondary)
-                LabeledContent(L("Installed models"), value: settings.languages.isEmpty ? L("No speech model") : settings.languages.joined(separator: ", "))
+                model(L("English"), settings.installed.english,
+                      lacking: settings.lacksEnglish ? L("English is not installed, so English will be misheard.") : nil)
+                model(L("Mandarin"), settings.installed.mandarin,
+                      lacking: settings.lacksMandarin ? L("Mandarin is not installed, so Chinese will be misheard.") : nil)
+                if settings.lacksEnglish || settings.lacksMandarin {
+                    HStack {
+                        Text(L("In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Button(L("Open Keyboard Settings…")) { openDictationSettings() }
+                    }
+                }
             }
             Section {
                 Toggle(L("Start at Login"), isOn: Binding(get: { settings.startsAtLogin }, set: { _ in controller.toggleLogin() }))
@@ -242,9 +272,85 @@ private struct SettingsView: View {
         .onReceive(tick) { _ in refresh() }   // 人在系统设置里勾上权限, 这里一秒内跟上
     }
 
+    @ViewBuilder private func model(_ name: String, _ installed: Bool, lacking: String?) -> some View {
+        LabeledContent(name) { Text(installed ? L("Installed") : L("Not installed")).foregroundStyle(lacking == nil ? Color.secondary : .red) }
+        if let lacking { Text(lacking).foregroundStyle(.red) }
+    }
+
     private func refresh() {
+        Task {
+            let installed = await controller.world.installedSpeech()
+            if settings.installed != installed { settings.installed = installed }
+        }
         let permitted = controller.world.cursorPermitted(), login = SMAppService.mainApp.status == .enabled
         if settings.permitted != permitted { settings.permitted = permitted }
         if settings.startsAtLogin != login { settings.startsAtLogin = login }
+    }
+}
+
+// MARK: - Claude Session
+
+/// 只能看, 不能往里打字。会话是本程序的子进程, 用管道收发 JSON, 没有能接到终端里的画面;
+/// 在终端里另开一个也不是同一个会话。所以把收发的内容原样显示在这里, 坏了就换一个。
+private struct SessionView: View {
+    @ObservedObject var log: SessionLog
+    let controller: Controller
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Circle().frame(width: 9, height: 9).foregroundStyle(color)
+                Text(status).font(.headline)
+                Spacer()
+                Button(L("Start a New Session")) { controller.restartSession() }
+            }
+            Text(L("You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept."))
+                .font(.caption).foregroundStyle(.secondary)
+            DisclosureGroup(L("Instructions it was started with")) {
+                ScrollView {
+                    Text(log.instructions).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                }
+                .frame(height: 160)
+            }
+            HStack(spacing: 16) {
+                Text(L("Sent")).frame(maxWidth: .infinity, alignment: .leading)
+                Text(L("Replied")).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.headline).padding(.horizontal, 16)
+            List(log.exchanges.reversed()) { one in
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 8) {
+                        Text(one.time.formatted(Date.FormatStyle(date: .omitted, time: .standard, locale: interfaceLocale)))
+                        Text(L("process \(String(one.pid))"))
+                        switch one.ended {
+                        case nil: Text(L("waiting"))
+                        case let end?: Text(L("\(String(format: "%.1f", end.timeIntervalSince(one.time))) s"))
+                        }
+                        if one.failed { Text(L("failed")).foregroundStyle(.red) }
+                    }
+                    .font(.caption).foregroundStyle(.secondary)
+                    HStack(alignment: .top, spacing: 16) {
+                        Text(one.sent).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                        Text(one.replies.joined(separator: "\n")).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading)
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+        }
+    }
+
+    private var status: String {
+        switch log.state {
+        case .running(let pid): L("Running, process \(String(pid))")
+        case .starting: L("Starting")
+        case .stopped: L("Not running. It starts again with the next thing you say.")
+        }
+    }
+    private var color: Color {
+        switch log.state {
+        case .running: .green
+        case .starting: .orange
+        case .stopped: .red
+        }
     }
 }
