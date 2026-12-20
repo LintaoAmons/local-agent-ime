@@ -50,14 +50,22 @@ func glossaryTerms(_ url: URL) throws -> [String] {
 
 /// 一个识别器到目前为止听到的整段话和它的把握(0 到 1, 按字数平均)。
 struct Candidate: Sendable {
+    /// 连着认出来的一小段, 中文大约一个词, 英文一个词。时间是它在录音里的位置, 单位秒。
+    struct Piece: Sendable { var text: String, confidence: Double, start: Double, end: Double }
     var text = "", confidence = 0.0
+    var pieces: [Piece] = []
 
     init() {}
     init(_ heard: AttributedString) {
         text = String(heard.characters).trimmingCharacters(in: .whitespacesAndNewlines)
         var sum = 0.0, count = 0.0
         for run in heard.runs {
-            guard let confidence = run.transcriptionConfidence else { continue }
+            let confidence = run.transcriptionConfidence ?? 0
+            if let range = run.audioTimeRange {
+                pieces.append(Piece(text: String(heard[run.range].characters), confidence: confidence,
+                                    start: range.start.seconds, end: range.end.seconds))
+            }
+            guard run.transcriptionConfidence != nil else { continue }
             let length = Double(heard[run.range].characters.count)
             sum += confidence * length
             count += length
@@ -66,21 +74,72 @@ struct Candidate: Sendable {
     }
 }
 
-/// 两个识别器听同一段声音, 谁有把握用谁, 所以不用人切换语言。
+/// 几个识别器听同一段声音, 谁有把握用谁, 所以不用人切换语言。
 struct Heard: Sendable {
     var chinese = Candidate(), english = Candidate()
+    /// 也是英文, 但被提示过词表和常用词: 整句不如上一个准, 夹在中文里的单个英文词抓得更多。
+    var englishTerms = Candidate()
+    /// 夹杂时允许从英文那边补进来的词。
+    var vocabulary: [String] = []
 
-    /// 合成人声实测: 整句英文时英文高出 0.4 以上, 中英夹杂时两边都在 0.2 到 0.65, 相差不到 0.1。
+    /// 合成人声实测: 整句英文时英文高出 0.4 以上, 中文里夹英文词时两边都在 0.2 到 0.65, 相差不到 0.1。
     /// 夹杂的话归中文, 因为中文识别器认得英文词, 反过来不行。
     private var isEnglish: Bool {
         !english.text.isEmpty && (chinese.text.isEmpty || english.confidence > chinese.confidence + 0.15)
     }
-    var best: Candidate { isEnglish ? english : chinese }
-    var text: String { best.text }
-    /// 没把握时(多半是夹杂), 另一个识别器听到的也给润色会话参考: 各自听错的地方往往不同。
+    private var unsure: Bool { (isEnglish ? english : chinese).confidence < 0.8 }
+    var text: String { isEnglish ? english.text : unsure ? mixed() : chinese.text }
+    /// 没把握时(多半是夹杂), 别的识别器听到的也给润色会话参考: 各自听错的地方往往不同。
     var hint: String? {
-        let other = isEnglish ? chinese : english
-        return best.confidence < 0.8 && !other.text.isEmpty ? other.text : nil
+        let others = (isEnglish ? [chinese] : [english, englishTerms]).map(\.text).filter { !$0.isEmpty }
+        return unsure && !others.isEmpty ? others.joined(separator: " | ") : nil
+    }
+
+    /// 中文识别器常把夹着的英文词听成别的字。英文那边在同一时刻听到了认识的词, 而中文这边没把握, 就换成那个词。
+    /// 只认 vocabulary 里的词: 英文识别器听中文时会编出一堆词, 不能都信。
+    private func mixed() -> String {
+        struct Slot { var piece: Candidate.Piece, replaced = false }
+        func key(_ text: String) -> String { String(text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }) }
+        let terms = Dictionary(vocabulary.filter { $0.allSatisfy(\.isASCII) }.map { (key($0), $0) }, uniquingKeysWith: { first, _ in first })
+            .filter { !$0.key.isEmpty }
+        var found: [Candidate.Piece] = []
+        for candidate in [english, englishTerms] {
+            let words = candidate.pieces.filter { !key($0.text).isEmpty }
+            var at = 0
+            while at < words.count {
+                // 先试三个词连起来, 好认出 pull request, 也认出被拆开的 work space
+                let match = [3, 2, 1].lazy.filter { at + $0 <= words.count }.compactMap { count in
+                    terms[words[at..<at + count].map { key($0.text) }.joined()].map { (count, $0) }
+                }.first
+                guard let (count, term) = match else { at += 1; continue }
+                let group = words[at..<at + count]
+                found.append(.init(text: term, confidence: group.map(\.confidence).reduce(0, +) / Double(count),
+                                   start: group.first!.start, end: group.last!.end))
+                at += count
+            }
+        }
+        var slots = chinese.pieces.map { Slot(piece: $0) }
+        for word in found.filter({ $0.confidence >= 0.2 }).sorted(by: { $0.confidence > $1.confidence }) {
+            let near = slots.filter { $0.piece.end > word.start - 0.4 && $0.piece.start < word.end + 0.4 }
+            if key(near.map(\.piece.text).joined()).contains(key(word.text)) { continue }   // 中文这边已经认对了
+            let edge = (word.end - word.start) * 0.1, middle = (word.start + word.end) / 2
+            var hit = slots.indices.filter {
+                let center = (slots[$0].piece.start + slots[$0].piece.end) / 2
+                return center >= word.start + edge && center <= word.end - edge
+            }
+            if hit.isEmpty { hit = slots.indices.filter { slots[$0].piece.start <= middle && middle <= slots[$0].piece.end } }
+            guard let first = hit.first, let last = hit.last,
+                  hit.allSatisfy({ !slots[$0].replaced && slots[$0].piece.confidence < 0.7 }) else { continue }
+            let marks = slots[first...last].map(\.piece.text).joined().filter { "，。？！、".contains($0) }
+            slots.replaceSubrange(first...last, with: [Slot(
+                piece: .init(text: " \(word.text) \(marks)", confidence: 1, start: slots[first].piece.start, end: slots[last].piece.end),
+                replaced: true)])
+        }
+        guard slots.contains(where: \.replaced) else { return chinese.text }
+        return slots.map(\.piece.text).joined()
+            .replacingOccurrences(of: " +", with: " ", options: .regularExpression)
+            .replacingOccurrences(of: " ([，。？！、])", with: "$1", options: .regularExpression)
+            .trimmingCharacters(in: .whitespacesAndNewlines)
     }
 }
 
@@ -125,7 +184,7 @@ private struct Recognizer {
             let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: identifier))
             return has(locale, in: await DictationTranscriber.installedLocales).map {
                 DictationTranscriber(locale: $0, contentHints: [], transcriptionOptions: [.punctuation],
-                                     reportingOptions: [.volatileResults], attributeOptions: [.transcriptionConfidence])
+                                     reportingOptions: [.volatileResults], attributeOptions: [.transcriptionConfidence, .audioTimeRange])
             }
         }
         var found: [Recognizer] = []
@@ -135,7 +194,8 @@ private struct Recognizer {
         } else if let locale = has(english, in: await SpeechTranscriber.installedLocales) {
             found.append(Recognizer(\.english, SpeechTranscriber(
                 locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults],
-                attributeOptions: [.transcriptionConfidence])))
+                attributeOptions: [.transcriptionConfidence, .audioTimeRange])))
+            if choice == .automatic, let terms = await dictation("en_US") { found.append(Recognizer(\.englishTerms, terms)) }
         } else if let english = await dictation("en_US") {
             found.append(Recognizer(\.english, english))
         }
@@ -147,11 +207,12 @@ private struct Recognizer {
     }
 }
 
-/// 给识别器的常见开发用词, 主要帮中文识别器认出夹在中文里的英文。排在词表后面。
+/// 常见开发用词, 帮着认出夹在中文里的英文。排在词表后面。
+/// 不宜再加很多: 实测加到两百多个, 认对的反而少了。个人的词放词表。
 private let commonTerms = [
     "API", "agent", "backend", "branch", "bug", "build", "button", "cache", "class", "commit", "component", "config",
     "daemon", "database", "debug", "deploy", "Docker", "endpoint", "error", "frontend", "function", "GitHub", "log",
-    "login page", "main", "merge", "prompt", "pull request", "push", "query", "README", "rebase", "release", "repo",
+    "login", "login page", "main", "merge", "prompt", "pull request", "push", "query", "README", "rebase", "release", "repo",
     "request", "response", "retry", "review", "run", "schema", "server", "service", "session", "staging", "test",
     "token", "workspace",
 ]
@@ -190,12 +251,13 @@ final class Recognition {
             throw AppError(L("The recognizer offered no usable audio format"))
         }
         let context = AnalysisContext()
-        context.contextualStrings[.general] = terms + commonTerms.filter { !terms.contains($0) }
+        let vocabulary = terms + commonTerms.filter { !terms.contains($0) }
+        context.contextualStrings[.general] = vocabulary
         let analyzer = SpeechAnalyzer(
             modules: modules, options: .init(priority: .userInitiated, modelRetention: .processLifetime))
         try await analyzer.setContext(context)
 
-        let soFar = OSAllocatedUnfairLock(initialState: Heard())
+        let soFar = OSAllocatedUnfairLock(initialState: Heard(vocabulary: vocabulary))
         let collectors = recognizers.map { recognizer in
             Task {
                 try await recognizer.listen { candidate in
@@ -224,7 +286,7 @@ final class Recognition {
             await analyzer.cancelAndFinishNow()
             throw error
         }
-        var heard = Heard()
+        var heard = Heard(vocabulary: vocabulary)
         for (recognizer, collector) in zip(recognizers, collectors) {
             heard[keyPath: recognizer.language] = try await collector.value
         }
@@ -369,7 +431,7 @@ private let languageRule = """
 
 ## 另一种识别
 
-有的消息最后一行以「\(hintMark)」开头，是另一个识别器听同一段话的结果。第一段是中文识别器听的时，最后一行是英文识别器听的，反过来也一样。两边各有听错，尤其是夹在中文里的英文词：对照着猜出原来说的是什么，以第一段为主。只输出校对后的那一段话，不要把最后一行也输出来。
+有的消息最后一行以「\(hintMark)」开头，是另一个识别器听同一段话的结果。第一段是中文识别器听的时，最后一行是英文识别器听的(可能有两种结果，用 | 隔开)，反过来也一样。两边各有听错，尤其是夹在中文里的英文词：对照着猜出原来说的是什么，以第一段为主。只输出校对后的那一段话，不要把最后一行也输出来。
 
 """
 /// 两个标题跟着第一次启动时的界面语言, 在词表和校对规定里必须是同一个写法。
@@ -1326,6 +1388,7 @@ func runCLI(_ args: [String]) async throws {
     for (name, heard) in [(L("English"), result.english), (L("Mandarin"), result.chinese)] {
         print("\(name) \(number(heard.confidence, 2)): \(heard.text)")
     }
+    if !result.englishTerms.text.isEmpty { print("\(L("English")) 2 \(number(result.englishTerms.confidence, 2)): \(result.englishTerms.text)") }
     if !terms.isEmpty {
         let plain = Recognition(terms: [])
         buffers.forEach(plain.feed)
