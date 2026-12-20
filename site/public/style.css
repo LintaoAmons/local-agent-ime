@@ -66,6 +66,7 @@ kbd:last-child{flex:0 1 190px;justify-content:center}
 [data-step=typed] .caret,[data-step=rest] .caret{background:var(--ink)}
 .cap{display:flex;gap:14px;align-items:flex-start;justify-content:space-between;margin-top:10px;font-size:13px;color:var(--muted)}
 .cap button{flex:none;min-height:44px;min-width:72px;margin:-4px 0;padding:0 12px;border:1px solid var(--line);border-radius:7px;background:none;color:var(--ink);font:inherit;cursor:pointer}
+.cap button[hidden]{display:block;visibility:hidden}   /* keeps its place until demo.js shows it */
 .cap button:hover{background:var(--hover)}
 
 /* Where the text goes */
