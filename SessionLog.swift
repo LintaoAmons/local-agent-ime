@@ -4,12 +4,18 @@ import Foundation
 @MainActor
 final class SessionLog: ObservableObject {
     enum State { case stopped, starting, running(pid_t) }
+    /// 上一次起会话时看到的: 没装, 没登录, 还是能用。
+    enum Claude {
+        case unknown, ready, notInstalled, signedOut
+        var isMissing: Bool { self == .notInstalled || self == .signedOut }
+    }
     struct Exchange: Identifiable {
         let id = UUID(), time = Date()
         let pid: pid_t, sent: String
         var replies: [String] = [], ended: Date?, failed = false
     }
     @Published var state = State.stopped
+    @Published var claude = Claude.unknown
     @Published var instructions = ""
     @Published private(set) var exchanges: [Exchange] = []   // 从早到晚, 最多 50 条
 

@@ -202,6 +202,8 @@ private func loginShellEnvironment() -> [String: String] {
     return result
 }
 
+private struct ClaudeNotFound: Error {}
+
 /// 一个 claude 子进程。一次只有一轮在跑, 读到 result 那一行才算这一轮结束。回调都在主线程。
 @MainActor
 final class PolishSession {
@@ -225,7 +227,7 @@ final class PolishSession {
         let path = (environment["PATH"] ?? "/usr/bin:/bin")
             + ":\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin"
         guard let claude = path.split(separator: ":").map({ "\($0)/claude" })
-            .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw AppError(L("Cannot find the claude command")) }
+            .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw ClaudeNotFound() }
         process.executableURL = URL(fileURLWithPath: claude)
         // --no-session-persistence: 说过的话只留在 history.jsonl 里, 不在 ~/.claude 另存一份。
         process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Grep,Edit", "--permission-mode", "acceptEdits",
@@ -281,6 +283,7 @@ final class PolishSession {
             switch event["type"] as? String {
             case "assistant":
                 // 没登录、额度用完这类报错也会装成 assistant 消息, 不能当润色稿。
+                if event["error"] as? String == "authentication_failed" { log.claude = .signedOut }
                 guard event["error"] == nil, let message = event["message"] as? [String: Any],
                       message["model"] as? String != "<synthetic>" else { continue }
                 for block in message["content"] as? [[String: Any]] ?? [] {
@@ -294,7 +297,9 @@ final class PolishSession {
                     }
                 }
             case "result":
-                endTurn(event["is_error"] as? Bool != true)
+                let ok = event["is_error"] as? Bool != true
+                if ok { log.claude = .ready }
+                endTurn(ok)
             default: break
             }
         }
@@ -345,6 +350,7 @@ final class Polisher {
     private var queue: [Job] = []
     private var running: Job?
     private var lastID = 0
+    private var lastStart = Date.distantPast
     var pid: pid_t? { current?.pid }
 
     /// 一个汉字按一个 token 算, 满 2 万换新会话: 实测到这个量耗时和纠错都没变化。
@@ -386,6 +392,11 @@ final class Polisher {
         prepareNext()
     }
 
+    /// 人可能刚装好或刚登录: 设置页开着时隔 10 秒再试一次。
+    func recheck() {
+        if log.claude.isMissing, current == nil, Date().timeIntervalSince(lastStart) > 10 { prepareNext() }
+    }
+
     func shutdown() {
         current?.close()
         next?.close()
@@ -394,7 +405,12 @@ final class Polisher {
     /// 起新进程并喂一句开场白: 进程启动、读词表的几秒花在这里, 不花在人说的第一句上。
     private func prepareNext() {
         guard next == nil, let environment else { return }
-        guard let session = try? PolishSession(folder: folder, environment: environment, log: log) else { return failAll() }
+        lastStart = Date()
+        let session: PolishSession
+        do { session = try PolishSession(folder: folder, environment: environment, log: log) } catch {
+            if error is ClaudeNotFound { log.claude = .notInstalled }
+            return failAll()
+        }
         next = session
         let failed = { [weak self, weak session] in
             guard let self, let session, self.next === session else { return }
@@ -691,7 +707,8 @@ final class Controller {
                     text[text.range(of: savedMark)!.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: ":： \n"))
                 }
                 record(Utterance(raw: raw, glossary: saved ?? L("(failed)")))
-                settle(saved.map { L("Saved: \($0)") } ?? L("Not saved. Please say it again."), for: 3)
+                settle(saved.map { L("Saved: \($0)") }
+                       ?? (polisher.log.claude.isMissing ? L("Not saved: no signed-in Claude Code found") : L("Not saved. Please say it again.")), for: 3)
             }
             return
         }
@@ -702,16 +719,21 @@ final class Controller {
         polisher.polish(raw + (hint.map { "\n\n\(hintMark) \($0)" } ?? "")) { [self] polished in
             let typing = settings.typeAtCursor
             let permitted = typing && world.cursorPermitted()   // 每次现查, 权限随时会来会走
-            record(Utterance(raw: raw, polished: polished, typed: permitted ? polished : nil))
-            guard let polished else { return settle(L("Polishing failed. The raw text is in the clipboard."), for: 3) }
+            // 没装或没登录 Claude Code 时马上就知道润色不了, 照样把原话打出去。
+            // 超时之类的不打: 那时已经过了十几秒, 人多半在别的窗口里了
+            let unpolished = polished == nil && polisher.log.claude.isMissing
+            let text = polished ?? (unpolished ? raw : nil)
+            record(Utterance(raw: raw, polished: polished, typed: permitted ? text : nil))
+            guard let text else { return settle(L("Polishing failed. The raw text is in the clipboard."), for: 3) }
             // 后一句的原话已经在剪贴板里了, 不拿前一句盖掉它(它在历史里); 要打字时则每句都得打出去
             guard mine == latest || permitted else { return unfinished -= 1 }
-            copy(polished)
+            copy(text)
             if permitted { world.paste() }
             if listening == nil { world.ding() }   // 正在录下一句时不响, 免得录进去
             if typing, !permitted {
                 return settle(L("Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V."), for: 8)
             }
+            if unpolished { return settle(L("Not polished: no signed-in Claude Code found"), for: 4) }
             settle(permitted ? L("Pasted at the cursor") : L("Polished text copied"))
         }
     }
@@ -979,8 +1001,8 @@ func runTest(_ arguments: [String]) async throws {
         controller.settings.modelFailure = describe(error)
     }
     try await warmUpRecognizer()
-    try await until("polishing session ready") { controller.polisher.pid != nil }
-    log("ready, polishing process \(controller.polisher.pid!), accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess()), microphone \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
+    try await until("polishing session ready") { controller.polisher.pid != nil || controller.polisher.log.claude.isMissing }
+    log("ready, polishing process \(controller.polisher.pid ?? 0), Claude Code \(controller.polisher.log.claude), accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess()), microphone \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
 
     var during: String?, wait = true
     for action in arguments {

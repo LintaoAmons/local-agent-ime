@@ -57,7 +57,7 @@ final class MainWindow {
             TabView(selection: $selection.tab) {
                 HistoryView(history: controller.history, controller: controller)
                     .tabItem { Text(L("History")) }.tag(Tab.history)
-                SettingsView(settings: controller.settings, controller: controller)
+                SettingsView(settings: controller.settings, log: controller.polisher.log, controller: controller)
                     .tabItem { Text(L("Settings")) }.tag(Tab.settings)
                 SessionView(log: controller.polisher.log, controller: controller)
                     .tabItem { Text(L("Claude Session")) }.tag(Tab.session)
@@ -191,6 +191,7 @@ private struct Row: View {
 
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
+    @ObservedObject var log: SessionLog
     let controller: Controller
     @State private var clearing = false
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
@@ -223,6 +224,26 @@ private struct SettingsView: View {
                 }
             }
             Section {
+                LabeledContent(L("Polishing")) {
+                    switch log.claude {
+                    case .unknown: Text(L("Checking Claude Code"))
+                    case .ready: Text(L("Claude Code, signed in"))
+                    case .notInstalled: Text(L("Claude Code is not installed")).foregroundStyle(.red)
+                    case .signedOut: Text(L("Claude Code is not signed in")).foregroundStyle(.red)
+                    }
+                }
+                if log.claude.isMissing {
+                    HStack {
+                        Text(log.claude == .signedOut
+                             ? L("Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in.")
+                             : L("Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in."))
+                            .font(.caption).foregroundStyle(.secondary)
+                        Spacer()
+                        Link(L("How to install and sign in"), destination: URL(string: "https://code.claude.com/docs/en/setup")!)
+                    }
+                }
+            }
+            Section {
                 Toggle(L("Start at Login"), isOn: Binding(get: { settings.startsAtLogin }, set: { _ in controller.toggleLogin() }))
             }
             Section {
@@ -242,6 +263,7 @@ private struct SettingsView: View {
     }
 
     private func refresh() {
+        if NSApp.isActive { controller.polisher.recheck() }   // 窗口关着时不去反复起进程
         let permitted = controller.world.cursorPermitted(), login = SMAppService.mainApp.status == .enabled
         if settings.permitted != permitted { settings.permitted = permitted }
         if settings.startsAtLogin != login { settings.startsAtLogin = login }

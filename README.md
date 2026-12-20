@@ -13,7 +13,7 @@ Speak English, Mandarin, or Mandarin with English terms mixed in. One built-in m
 - Speech is recognized on your Mac by a model that ships inside the app ([X-ASR](https://github.com/Gilgamesh-J/X-ASR), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)). Audio stays in memory and is never written to disk.
 - The model is told to expect about 50 common programming words plus your glossary, so add the terms you use. Entries with digits, or with characters the model does not know, are left out of this hint but still used for polishing.
 - If the model cannot be loaded, the app falls back to the dictation built into macOS and says so in Settings.
-- The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If that fails or takes over 15 seconds, the raw text stays in the clipboard.
+- The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If Claude Code is not installed or not signed in, the recognized text is typed as it is. If polishing fails for another reason or takes over 15 seconds, the recognized text stays in the clipboard and is not typed, because you may have moved to another window by then.
 - The polished text is also typed at the cursor, by pressing Command+V for you. It never presses Return. To only copy, change Polished text in Settings.
 - A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.
 
@@ -53,7 +53,7 @@ Your last 20 edits are given to every new session. The session may also read the
 
 - A Mac with Apple silicon, macOS 26 or later
 - About 200 MB of disk space and 0.7 GB of memory
-- For polishing: [Claude Code](https://code.claude.com), installed and logged in. No separate API key is needed. Without it you should still get the raw text (not tested).
+- For polishing: [Claude Code](https://code.claude.com), installed and logged in. No separate API key is needed. Without it, what you say is typed as recognized, and corrections and learning do not work. Settings shows whether it is installed and signed in.
 
 ## Install
 
@@ -112,7 +112,7 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 **语言**：说英文、普通话或中英夹杂都可以，不用切换，也不用下载或设置：应用自带一个三种都听得懂的模型。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
-**要求**：Apple 芯片，macOS 26 以上，约 200 MB 硬盘和 0.7 GB 内存；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
+**要求**：Apple 芯片，macOS 26 以上，约 200 MB 硬盘和 0.7 GB 内存；润色要装好并登录 Claude Code，不需要另外的 API 密钥；没有它时，直接打出没润色的原话，设置里会写明怎么装和登录。
 
 **安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。模型已经在包里，所以下载约 150 MB。
 

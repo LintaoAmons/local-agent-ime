@@ -8,7 +8,7 @@
     <key>CFBundleDisplayName</key><string>Local Agent IME</string>
     <key>CFBundleExecutable</key><string>local-agent-ime</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.6</string>
+    <key>CFBundleShortVersionString</key><string>1.6.1</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
     <key>NSMicrophoneUsageDescription</key><string>Listens while you hold Control+Option+Space. Audio stays in memory and is never saved.</string>

@@ -16,6 +16,8 @@
 "Pasted at the cursor" = "已貼到游標處";
 "Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V." = "沒有輸入：請到「系統設定 > 隱私權與安全性 > 輔助使用」允許 Local Agent IME。已拷貝，請按 Command+V。";
 "Polishing failed. The raw text is in the clipboard." = "潤飾沒有成功，剪貼板裡是原話";
+"Not polished: no signed-in Claude Code found" = "沒潤飾：找不到已登入的 Claude Code";
+"Not saved: no signed-in Claude Code found" = "沒記下：找不到已登入的 Claude Code";
 "Updating the glossary" = "正在更新詞彙表";
 "Saved: %@" = "已記下：%@";
 "Not saved. Please say it again." = "沒有記下，請再說一次";
@@ -29,7 +31,6 @@
 "The recognizer offered no usable audio format" = "辨識器沒有提供可用的聲音格式";
 "Cannot convert audio from %@ to %@" = "無法轉換聲音格式：%@ 到 %@";
 "Cannot allocate an audio buffer" = "無法配置聲音緩衝區";
-"Cannot find the claude command" = "找不到 claude 指令";
 
 /* Main window */
 "Claude Session" = "Claude 工作階段";
@@ -70,6 +71,14 @@
 "System dictation" = "系統聽寫";
 "Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "聽得懂英文、國語和中英夾雜。在這台 Mac 上執行，什麼都不用裝。";
 "The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "內建的模型沒讀出來，現在用的是系統聽寫，中英夾雜更容易聽錯。請重新下載 App。(%@)";
+"Polishing" = "潤飾";
+"Checking Claude Code" = "正在檢查 Claude Code";
+"Claude Code, signed in" = "Claude Code，已登入";
+"Claude Code is not installed" = "沒有安裝 Claude Code";
+"Claude Code is not signed in" = "Claude Code 沒有登入";
+"Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in." = "現在打出來的是沒潤飾的原話。要潤飾，在終端機執行 claude 並登入。";
+"Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in." = "現在打出來的是沒潤飾的原話。要潤飾，先安裝 Claude Code，再在終端機執行 claude 並登入。";
+"How to install and sign in" = "如何安裝和登入";
 "Clear History…" = "清除歷史記錄…";
 "Kept on this Mac in %@" = "儲存在這台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "要刪除所有歷史記錄嗎？刪除後無法還原。詞彙表會保留。";

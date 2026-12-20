@@ -16,6 +16,8 @@
 "Pasted at the cursor" = "已打到光标处";
 "Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V." = "没打出去：请到「系统设置，隐私与安全性，辅助功能」里勾上 Local Agent IME。已复制，请按 Command+V。";
 "Polishing failed. The raw text is in the clipboard." = "润色没成，剪贴板里是原话";
+"Not polished: no signed-in Claude Code found" = "没润色：未找到已登录的 Claude Code";
+"Not saved: no signed-in Claude Code found" = "没记下：未找到已登录的 Claude Code";
 "Updating the glossary" = "纠正词表中";
 "Saved: %@" = "已记下：%@";
 "Not saved. Please say it again." = "没记下，请再说一次";
@@ -29,7 +31,6 @@
 "The recognizer offered no usable audio format" = "识别器没有给出可用的声音格式";
 "Cannot convert audio from %@ to %@" = "声音格式转不了：%@ 到 %@";
 "Cannot allocate an audio buffer" = "申请不到声音缓冲";
-"Cannot find the claude command" = "找不到 claude 命令";
 
 /* Main window */
 "Claude Session" = "Claude 会话";
@@ -70,6 +71,14 @@
 "System dictation" = "系统听写";
 "Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "听得懂英文、普通话和中英夹杂。在这台 Mac 上运行，什么都不用装。";
 "The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "自带的模型没读出来，现在用的是系统听写，中英夹杂更容易听错。请重新下载应用。(%@)";
+"Polishing" = "润色";
+"Checking Claude Code" = "正在查 Claude Code";
+"Claude Code, signed in" = "Claude Code，已登录";
+"Claude Code is not installed" = "没装 Claude Code";
+"Claude Code is not signed in" = "Claude Code 没有登录";
+"Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in." = "现在打出来的是没润色的原话。要润色，在终端里运行 claude 并登录。";
+"Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in." = "现在打出来的是没润色的原话。要润色，先装 Claude Code，再在终端里运行 claude 并登录。";
+"How to install and sign in" = "怎么安装和登录";
 "Clear History…" = "清空历史…";
 "Kept on this Mac in %@" = "存在这台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "删除全部历史？删了找不回来。词表会保留。";

@@ -16,6 +16,8 @@
 "Pasted at the cursor" = "Pasted at the cursor";
 "Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V." = "Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V.";
 "Polishing failed. The raw text is in the clipboard." = "Polishing failed. The raw text is in the clipboard.";
+"Not polished: no signed-in Claude Code found" = "Not polished: no signed-in Claude Code found";
+"Not saved: no signed-in Claude Code found" = "Not saved: no signed-in Claude Code found";
 "Updating the glossary" = "Updating the glossary";
 "Saved: %@" = "Saved: %@";
 "Not saved. Please say it again." = "Not saved. Please say it again.";
@@ -29,7 +31,6 @@
 "The recognizer offered no usable audio format" = "The recognizer offered no usable audio format";
 "Cannot convert audio from %@ to %@" = "Cannot convert audio from %@ to %@";
 "Cannot allocate an audio buffer" = "Cannot allocate an audio buffer";
-"Cannot find the claude command" = "Cannot find the claude command";
 
 /* Main window */
 "Claude Session" = "Claude Session";
@@ -70,6 +71,14 @@
 "System dictation" = "System dictation";
 "Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install.";
 "The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)";
+"Polishing" = "Polishing";
+"Checking Claude Code" = "Checking Claude Code";
+"Claude Code, signed in" = "Claude Code, signed in";
+"Claude Code is not installed" = "Claude Code is not installed";
+"Claude Code is not signed in" = "Claude Code is not signed in";
+"Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in." = "Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in.";
+"Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in." = "Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in.";
+"How to install and sign in" = "How to install and sign in";
 "Clear History…" = "Clear History…";
 "Kept on this Mac in %@" = "Kept on this Mac in %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "Delete all history? This cannot be undone. The glossary is kept.";
