@@ -1,0 +1,3 @@
+/* Shown by macOS when it asks for permission. */
+NSMicrophoneUsageDescription = "Listens while you hold Control+Option+Space. Audio stays in memory and is never saved.";
+NSSpeechRecognitionUsageDescription = "Turns your speech into text with the dictation built into this Mac.";

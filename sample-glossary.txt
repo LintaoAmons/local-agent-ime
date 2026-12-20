@@ -1,4 +1,4 @@
-# 第一步对照用的示例词表
+# Sample glossary for trying --cli
 go backend
 workspace
 send input

@@ -1,0 +1,55 @@
+/* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
+
+/* Badge, top right of the screen */
+"Listening" = "Listening";
+"Transcribing" = "Transcribing";
+"Heard no speech" = "Heard no speech";
+"Recognition failed: %@" = "Recognition failed: %@";
+"Raw text copied, polishing" = "Raw text copied, polishing";
+"Polished text copied" = "Polished text copied";
+"Pasted at the cursor" = "Pasted at the cursor";
+"No Accessibility permission. Copied instead." = "No Accessibility permission. Copied instead.";
+"Polishing failed. The raw text is in the clipboard." = "Polishing failed. The raw text is in the clipboard.";
+"Updating the glossary" = "Updating the glossary";
+"Saved: %@" = "Saved: %@";
+"Not saved. Please say it again." = "Not saved. Please say it again.";
+"Reloading the glossary" = "Reloading the glossary";
+"Glossary reloaded" = "Glossary reloaded";
+"No microphone permission. Allow it, then hold the keys again." = "No microphone permission. Allow it, then hold the keys again.";
+"Cannot open the microphone: %@" = "Cannot open the microphone: %@";
+"No microphone available" = "No microphone available";
+"The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@" = "The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@";
+"Cannot register Control+Option+Space (%@). Another app may be using it." = "Cannot register Control+Option+Space (%@). Another app may be using it.";
+"Could not change Start at Login: %@" = "Could not change Start at Login: %@";
+"The recognizer offered no usable audio format" = "The recognizer offered no usable audio format";
+"Cannot convert audio from %@ to %@" = "Cannot convert audio from %@ to %@";
+"Cannot allocate an audio buffer" = "Cannot allocate an audio buffer";
+"Cannot find the claude command" = "Cannot find the claude command";
+
+/* Menu */
+"Paste at Cursor" = "Paste at Cursor";
+"No permission, copying only. Click to ask again." = "No permission, copying only. Click to ask again.";
+"Open Glossary" = "Open Glossary";
+"Reload Glossary" = "Reload Glossary";
+"Start at Login" = "Start at Login";
+"Polishing session, process %@" = "Polishing session, process %@";
+"Polishing session not running" = "Polishing session not running";
+"Quit" = "Quit";
+
+/* glossary.txt headings, written once on first launch */
+"Confirmed" = "Confirmed";
+"Learned, to be confirmed" = "Learned, to be confirmed";
+
+/* history.txt */
+"Raw:" = "Raw:";
+"Polished:" = "Polished:";
+"(failed)" = "(failed)";
+
+/* Command line, --cli */
+"No microphone permission. Allow your terminal in System Settings > Privacy & Security > Microphone." = "No microphone permission. Allow your terminal in System Settings > Privacy & Security > Microphone.";
+"Listening. Press Return when you are done." = "Listening. Press Return when you are done.";
+"Recognized:" = "Recognized:";
+"Recognized with %@ glossary terms:" = "Recognized with %@ glossary terms:";
+"Recorded %@ s, peak level %@, text ready %@ s after the end" = "Recorded %@ s, peak level %@, text ready %@ s after the end";
+"Same audio without the glossary:" = "Same audio without the glossary:";
+"Failed: %@" = "Failed: %@";

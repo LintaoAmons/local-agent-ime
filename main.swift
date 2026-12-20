@@ -12,6 +12,21 @@ struct AppError: Error, CustomStringConvertible {
     init(_ description: String) { self.description = description }
 }
 
+// MARK: - 界面语言
+
+/// 只看系统语言的第一位: 有对应的 <语言>.lproj 就用它, 没有就用英文(Info.plist 里的开发语言)。
+/// 不用 Bundle 默认的挑法, 因为它会往下找第二、第三语言, 例如系统是法文、第二语言是中文时会显示中文。
+/// 加语言只加 lproj 文件夹, 不改代码。
+let interface: Bundle = {
+    let names = Bundle.main.localizations.filter { $0 != "Base" }
+    let best = Bundle.preferredLocalizations(from: names, forPreferences: Array(Locale.preferredLanguages.prefix(1)))
+    return best.first.flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.flatMap(Bundle.init(path:)) ?? .main
+}()
+
+/// 用户看得到的文字都从这里过。键就是英文原文, 所以某个语言漏翻一条时显示英文。
+/// 插进去的值一律先变成 String: 键里就只有 %@, 进程号也不会被加上千位分隔符。
+func L(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: interface) }
+
 // MARK: - 词表
 
 /// 词表只读不写。一行一条:「听成的样子=正确写法」或只有正确写法; # 开头是标题。返回去重后的正确写法。
@@ -58,7 +73,7 @@ final class Recognition {
               installed.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) })
         else {
             let names = installed.map(\.identifier).sorted().joined(separator: ", ")
-            throw AppError("这台 Mac 没装 zh_CN 的听写模型(已装: \(names)), 没有自动下载")
+            throw AppError(L("The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: \(names)"))
         }
         return DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
     }
@@ -67,7 +82,7 @@ final class Recognition {
                             onPartial: (@Sendable (String) -> Void)?) async throws -> String {
         let transcriber = try await makeTranscriber()
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
-            throw AppError("识别器没有给出可用的声音格式")
+            throw AppError(L("The recognizer offered no usable audio format"))
         }
         let context = AnalysisContext()
         context.contextualStrings[.general] = terms
@@ -111,7 +126,7 @@ private final class Converter {
 
     init(from: AVAudioFormat, to: AVAudioFormat) throws {
         guard let made = AVAudioConverter(from: from, to: to) else {
-            throw AppError("声音格式转不了: \(from) 到 \(to)")
+            throw AppError(L("Cannot convert audio from \(from.description) to \(to.description)"))
         }
         converter = made
     }
@@ -120,7 +135,7 @@ private final class Converter {
         let ratio = converter.outputFormat.sampleRate / converter.inputFormat.sampleRate
         let capacity = AVAudioFrameCount(Double(buffer?.frameLength ?? 0) * ratio) + 4096
         guard let out = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else {
-            throw AppError("申请不到声音缓冲")
+            throw AppError(L("Cannot allocate an audio buffer"))
         }
         var pending = buffer
         var failure: NSError?
@@ -152,7 +167,7 @@ final class Microphone: AudioSource {
     func start(_ onBuffer: @escaping (AVAudioPCMBuffer) -> Void) throws {
         let node = engine.inputNode
         let format = node.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0 else { throw AppError("没有可用的麦克风") }
+        guard format.sampleRate > 0, format.channelCount > 0 else { throw AppError(L("No microphone available")) }
         node.installTap(onBus: 0, bufferSize: 4096, format: format) { buffer, _ in onBuffer(buffer) }
         do { try engine.start() } catch {
             node.removeTap(onBus: 0)
@@ -198,7 +213,8 @@ struct DataFolder {
         let words = try String(contentsOf: glossary, encoding: .utf8)
         let section = "文件：\(glossary.path)，会话开始时的内容：\n\n\(words)"
         return rules.contains("@glossary.txt")
-            ? rules.replacingOccurrences(of: "@glossary.txt", with: section) : rules + "\n\n" + section
+            ? rules.replacingOccurrences(of: "@glossary.txt", with: section) + languageRule
+            : rules + "\n\n" + section + languageRule
     }
 
     func record(raw: String, reply: String) {
@@ -207,14 +223,25 @@ struct DataFolder {
         clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
         let old = ((try? String(contentsOf: history, encoding: .utf8)) ?? "")
             .components(separatedBy: "\n\n").filter { !$0.isEmpty }
-        let entry = "\(clock.string(from: Date()))\n原话: \(oneLine(raw))\n润色: \(oneLine(reply))"
+        let entry = "\(clock.string(from: Date()))\n\(L("Raw:")) \(oneLine(raw))\n\(L("Polished:")) \(oneLine(reply))"
         try? ((old + [entry]).suffix(20).joined(separator: "\n\n") + "\n\n")
             .write(to: history, atomically: true, encoding: .utf8)
         try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.path)
     }
 }
 
-private let emptyGlossary = "# 人确认过\n\n# 学到的，待确认\n"
+/// 放在代码里而不是 CLAUDE.md 里: 早先建好的 CLAUDE.md 不会被改写, 也得守这一条。
+private let languageRule = """
+
+
+## 输出语言
+
+校对后的文字用原话的语言：原话是英文就输出英文，是中文就输出中文，中英夹杂就照样夹杂。不翻译，也不因为这份规定是中文写的就改用中文。
+
+"""
+/// 两个标题跟着第一次启动时的界面语言, 在词表和校对规定里必须是同一个写法。
+private let confirmed = L("Confirmed"), learned = L("Learned, to be confirmed")
+private let emptyGlossary = "# \(confirmed)\n\n# \(learned)\n"
 private let polishRules = """
 # 语音听写校对
 
@@ -224,15 +251,15 @@ private let polishRules = """
 
 ## 词表
 
-词表在本目录的 glossary.txt，每行一条，「听成的样子=正确写法」或只有正确写法。「# 人确认过」以下的条目不许改动或删除。
+词表在本目录的 glossary.txt，每行一条，「听成的样子=正确写法」或只有正确写法。「# \(confirmed)」以下的条目不许改动或删除。
 
 @glossary.txt
 
 ## 学新词
 
-先输出校对后的文字。之后，如果这一条里你有把握地纠正了一个词表里没有的术语误听，就用 Edit 把「听成的样子=正确写法」加到 glossary.txt 的「# 学到的，待确认」下面，一次最多加两条，不要为普通错别字加条目。除此之外不改任何文件。
+先输出校对后的文字。之后，如果这一条里你有把握地纠正了一个词表里没有的术语误听，就用 Edit 把「听成的样子=正确写法」加到 glossary.txt 的「# \(learned)」下面，一次最多加两条，不要为普通错别字加条目。除此之外不改任何文件。
 
-只有以「纠正」开头的消息不是要校对的内容，而是用户在纠正词表：按它说的在 glossary.txt 里增改条目(放到「# 人确认过」下面)，然后只回复「已记下：」加上那一条。
+只有以「纠正」开头的消息不是要校对的内容，而是用户在纠正词表：按它说的在 glossary.txt 里增改条目(放到「# \(confirmed)」下面)，然后只回复「已记下：」加上那一条。
 
 """
 
@@ -280,7 +307,7 @@ final class PolishSession {
         let path = (environment["PATH"] ?? "/usr/bin:/bin")
             + ":\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin"
         guard let claude = path.split(separator: ":").map({ "\($0)/claude" })
-            .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw AppError("找不到 claude 命令") }
+            .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw AppError(L("Cannot find the claude command")) }
         process.executableURL = URL(fileURLWithPath: claude)
         // --no-session-persistence: 说过的话只留在 history.txt 的 20 条里, 不在 ~/.claude 另存一份。
         process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Edit", "--permission-mode", "acceptEdits",
@@ -539,7 +566,7 @@ final class HoldKey {
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey),
                                          EventHotKeyID(signature: 0x4C41_494D, id: 1),
                                          GetApplicationEventTarget(), 0, &reference)
-        guard status == noErr else { throw AppError("Control+Option+空格 注册不上(\(status))，可能被别的程序占了") }
+        guard status == noErr else { throw AppError(L("Cannot register Control+Option+Space (\(String(status))). Another app may be using it.")) }
     }
 }
 
@@ -642,6 +669,10 @@ struct Surroundings {
     var log: (String) -> Void = { _ in }
 }
 
+/// 自己的错误只说那一句话, 系统的错误用系统给的说法。
+private func describe(_ error: Error) -> String { (error as? AppError)?.description ?? error.localizedDescription }
+private let savedMark = "已记下"
+
 @MainActor
 final class Controller {
     private final class Utterance {
@@ -665,25 +696,25 @@ final class Controller {
 
     func press() {
         guard listening == nil else { return }
-        guard world.microphoneAllowed() else { return say("没有麦克风权限，允许之后再按一次", for: 4) }
+        guard world.microphoneAllowed() else { return say(L("No microphone permission. Allow it, then hold the keys again."), for: 4) }
         let terms = (try? glossaryTerms(folder.glossary)) ?? []
         presses += 1
         let mine = presses
         let recognition = Recognition(terms: terms) { [weak self] text in
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 // 上一句迟到的半截字不能显示到这一句上
-                if let self, self.listening != nil, self.presses == mine { self.badge.show("在听", live: text, for: nil) }
+                if let self, self.listening != nil, self.presses == mine { self.badge.show(L("Listening"), live: text, for: nil) }
             } }
         }
         let utterance = Utterance(source: world.makeSource(), recognition: recognition)
         listening = utterance
         onListening(true)
-        say("在听", for: nil)
+        say(L("Listening"), for: nil, whileListening: true)
         do { try utterance.source.start { recognition.feed($0) } } catch {
             listening = nil
             onListening(false)
             Task { _ = try? await recognition.finish() }
-            say("麦克风打不开：\(error.localizedDescription)", for: 4)
+            say(L("Cannot open the microphone: \(describe(error))"), for: 4)
         }
     }
 
@@ -692,16 +723,16 @@ final class Controller {
         listening = nil
         onListening(false)
         unfinished += 1
-        say("正在出字", for: nil)
+        say(L("Transcribing"), for: nil)
         Task {
             // 声音约每 0.1 秒送来一块, 多收一块, 免得最后一个字被切掉
             try? await Task.sleep(for: .milliseconds(120))
             utterance.source.stop()
             do {
                 let raw = try await utterance.recognition.finish()
-                raw.isEmpty ? settle("没听出话") : submit(raw)
+                raw.isEmpty ? settle(L("Heard no speech")) : submit(raw)
             } catch {
-                settle("识别失败：\(error)", for: 5)
+                settle(L("Recognition failed: \(describe(error))"), for: 5)
             }
         }
     }
@@ -709,27 +740,33 @@ final class Controller {
     /// 出字之后的一切。「纠正」开头的是在改词表: 不进剪贴板, 不打字, 只显示会话的回话。
     func submit(_ raw: String) {
         if raw.hasPrefix("纠正") {
-            say("纠正词表中", for: nil)
-            polisher.polish(raw, accept: { $0.contains("已记下") }) { [self] reply in
-                folder.record(raw: raw, reply: reply ?? "(没成)")
-                settle(reply ?? "没记下，请再说一次", for: 3)
+            say(L("Updating the glossary"), for: nil)
+            polisher.polish(raw, accept: { $0.contains(savedMark) }) { [self] reply in
+                // 「已记下」是和会话约定的记号, 显示时换成界面语言的说法, 只留后面的词条
+                let saved = reply.map { text in
+                    let entry = text[text.range(of: savedMark)!.upperBound...]
+                    return L("Saved: \(entry.trimmingCharacters(in: CharacterSet(charactersIn: ":： \n")))")
+                }
+                folder.record(raw: raw, reply: saved ?? L("(failed)"))
+                settle(saved ?? L("Not saved. Please say it again."), for: 3)
             }
             return
         }
         latest += 1
         let mine = latest
         copy(raw)
-        say("原话已复制，润色中", for: nil)
+        say(L("Raw text copied, polishing"), for: nil)
         polisher.polish(raw) { [self] polished in
-            folder.record(raw: raw, reply: polished ?? "(没成)")
-            guard let polished else { return settle("润色没成，剪贴板里是原话", for: 3) }
+            folder.record(raw: raw, reply: polished ?? L("(failed)"))
+            guard let polished else { return settle(L("Polishing failed. The raw text is in the clipboard."), for: 3) }
             let permitted = typeAtCursor && world.cursorPermitted()   // 每次现查, 权限随时会来会走
             // 后一句的原话已经在剪贴板里了, 不拿前一句盖掉它(它在 history.txt 里); 要打字时则每句都得打出去
             guard mine == latest || permitted else { return unfinished -= 1 }
             copy(polished)
             if permitted { world.paste() }
             if listening == nil { world.ding() }   // 正在录下一句时不响, 免得录进去
-            settle(permitted ? "已打到光标处" : typeAtCursor ? "没有辅助功能权限，已复制" : "润色稿已复制")
+            settle(permitted ? L("Pasted at the cursor")
+                   : typeAtCursor ? L("No Accessibility permission. Copied instead.") : L("Polished text copied"))
         }
     }
 
@@ -744,13 +781,13 @@ final class Controller {
     }
 
     /// 正在录的时候浮标只属于「在听」。
-    func say(_ text: String, for seconds: TimeInterval? = 2) {
-        world.log("浮标: \(text)")
-        if listening == nil || text == "在听" { badge.show(text, for: seconds) }
+    func say(_ text: String, for seconds: TimeInterval? = 2, whileListening: Bool = false) {
+        world.log("badge: \(text)")
+        if listening == nil || whileListening { badge.show(text, for: seconds) }
     }
 
     private func copy(_ text: String) {
-        world.log("剪贴板: \(text)")
+        world.log("clipboard: \(text)")
         world.pasteboard.clearContents()
         world.pasteboard.setString(text, forType: .string)
     }
@@ -782,10 +819,10 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try prepared.get()
             _ = try HoldKey(onPress: controller.press, onRelease: controller.release)
         } catch {
-            controller.say("\(error)", for: 10)
+            controller.say(describe(error), for: 10)
         }
         Task {   // 先认一小段静音, 把模型读进内存, 模型没装也在这时就说
-            do { try await warmUpRecognizer() } catch { controller.say("\(error)", for: 10) }
+            do { try await warmUpRecognizer() } catch { controller.say(describe(error), for: 10) }
         }
     }
 
@@ -815,8 +852,8 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
     @objc func reloadGlossary() {
-        controller.say("正在重新载入词表")
-        controller.polisher.reload { [weak self] in self?.controller.say("词表已重新载入") }
+        controller.say(L("Reloading the glossary"))
+        controller.polisher.reload { [weak self] in self?.controller.say(L("Glossary reloaded")) }
     }
     @objc func toggleLogin() {
         let service = SMAppService.mainApp
@@ -824,7 +861,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             if service.status == .enabled { try service.unregister() } else { try service.register() }
             if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
         } catch {
-            controller.say("开机自启没设成：\(error.localizedDescription)", for: 6)
+            controller.say(L("Could not change Start at Login: \(error.localizedDescription)"), for: 6)
         }
     }
 }
@@ -837,15 +874,15 @@ private func buildMenu(_ menu: NSMenu, typing: Bool, permitted: Bool, startsAtLo
         item.target = action == #selector(NSApplication.terminate) ? NSApp : target
         item.state = on ? .on : .off
     }
-    add("直接打到光标处", #selector(MenuBarApp.toggleTyping), on: typing)
-    if typing, !permitted { add("没有权限，当前只进剪贴板。点这里重新申请", #selector(MenuBarApp.askPermission)) }
+    add(L("Paste at Cursor"), #selector(MenuBarApp.toggleTyping), on: typing)
+    if typing, !permitted { add(L("No permission, copying only. Click to ask again."), #selector(MenuBarApp.askPermission)) }
     menu.addItem(.separator())
-    add("打开词表", #selector(MenuBarApp.openGlossary))
-    add("重新载入词表", #selector(MenuBarApp.reloadGlossary))
+    add(L("Open Glossary"), #selector(MenuBarApp.openGlossary))
+    add(L("Reload Glossary"), #selector(MenuBarApp.reloadGlossary))
     menu.addItem(.separator())
-    add("登录时自动启动", #selector(MenuBarApp.toggleLogin), on: startsAtLogin)
-    add(pid.map { "润色会话进程号 \($0)" } ?? "润色会话没有在跑", nil)
-    add("退出", #selector(NSApplication.terminate))
+    add(L("Start at Login"), #selector(MenuBarApp.toggleLogin), on: startsAtLogin)
+    add(pid.map { L("Polishing session, process \(String($0))") } ?? L("Polishing session not running"), nil)
+    add(L("Quit"), #selector(NSApplication.terminate))
 }
 
 func warmUpRecognizer() async throws {
@@ -881,7 +918,7 @@ final class FileSource: AudioSource {
     func stop() { task?.cancel() }
 }
 
-/// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] 动作...
+/// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [-AppleLanguages '(zh-Hans)'] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
 ///       | kill | reload | menu | typing:on/off | ax:on/off | sleep:秒
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
@@ -893,6 +930,7 @@ func runTest(_ arguments: [String]) async throws {
         defer { arguments.removeSubrange(i...(i + 1)) }
         return arguments[i + 1]
     }
+    _ = option("-AppleLanguages")   // 系统自己会读它, 这里只是不当成动作
     let limit = option("--limit").flatMap(Int.init) ?? 20000
     let shots = option("--shots").map { URL(fileURLWithPath: $0) }
     let folder = DataFolder(url: URL(fileURLWithPath: arguments.removeFirst()))
@@ -917,15 +955,15 @@ func runTest(_ arguments: [String]) async throws {
     world.microphoneAllowed = { true }
     world.pasteboard = NSPasteboard(name: .init("local-agent-ime-test-\(getpid())"))
     world.cursorPermitted = { permitted }
-    world.paste = { log("按 Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
-    world.ding = { log("响一声") }
+    world.paste = { log("press Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
+    world.ding = { log("ding") }
     world.log = { text in
         log(text)
         DispatchQueue.main.async { shoot(controller.badge.view) }
     }
     controller = Controller(folder: folder, polisher: Polisher(folder: folder, characterLimit: limit), world: world)
-    world.pasteboard.setString("原来的内容", forType: .string)
-    _ = try HoldKey(onPress: { log("键按下"); controller.press() }, onRelease: { log("键松开"); controller.release() })
+    world.pasteboard.setString("original content", forType: .string)
+    _ = try HoldKey(onPress: { log("key down"); controller.press() }, onRelease: { log("key up"); controller.release() })
     func key(_ kind: Int) {
         var event: EventRef?
         CreateEvent(nil, OSType(kEventClassKeyboard), UInt32(kind), GetCurrentEventTime(), 0, &event)
@@ -934,13 +972,13 @@ func runTest(_ arguments: [String]) async throws {
     func until(_ what: String, _ seconds: Double = 60, _ condition: () -> Bool) async throws {
         let deadline = ContinuousClock.now + .seconds(seconds)
         while !condition() {
-            if ContinuousClock.now > deadline { throw AppError("等「\(what)」超时") }
+            if ContinuousClock.now > deadline { throw AppError("timed out waiting for: \(what)") }
             try await Task.sleep(for: .milliseconds(20))
         }
     }
     try await warmUpRecognizer()
-    try await until("润色会话就绪") { controller.polisher.pid != nil }
-    log("就绪, 润色进程 \(controller.polisher.pid!), 辅助功能 \(AXIsProcessTrusted()), 输入监控 \(CGPreflightListenEventAccess()), 麦克风 \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
+    try await until("polishing session ready") { controller.polisher.pid != nil }
+    log("ready, polishing process \(controller.polisher.pid!), accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess()), microphone \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
 
     var during: String?, wait = true
     for action in arguments {
@@ -954,17 +992,17 @@ func runTest(_ arguments: [String]) async throws {
             let menu = NSMenu()
             buildMenu(menu, typing: controller.typeAtCursor, permitted: permitted, startsAtLogin: false,
                       pid: controller.polisher.pid, target: nil)
-            for item in menu.items { log(item.isSeparatorItem ? "----" : (item.state == .on ? "[勾] " : "     ") + item.title) }
+            for item in menu.items { log(item.isSeparatorItem ? "----" : (item.state == .on ? "[x] " : "     ") + item.title) }
         case "sleep": try await Task.sleep(for: .seconds(Double(value) ?? 1))
         case "during": during = value
         case "nowait": wait = false
         case "kill":
             let old = controller.polisher.pid!
             kill(old, SIGKILL)
-            try await until("旧会话下线") { controller.polisher.pid != old }
+            try await until("old session gone") { controller.polisher.pid != old }
         case "reload":
             let old = controller.polisher.pid
-            controller.polisher.reload { log("换会话: \(old ?? 0) 到 \(controller.polisher.pid ?? 0)") }
+            controller.polisher.reload { log("session switched: \(old ?? 0) to \(controller.polisher.pid ?? 0)") }
         default:
             let before = controller.polisher.pid
             if parts[0] == "text" {
@@ -972,25 +1010,25 @@ func runTest(_ arguments: [String]) async throws {
             } else {
                 source = FileSource(path: action)
                 key(kEventHotKeyPressed)
-                try await until("放完", 120) { source.finished }
+                try await until("end of audio", 120) { source.finished }
                 shoot(controller.badge.view)
                 key(kEventHotKeyReleased)
             }
             if let signal = during, let pid = before {
-                try await until("开始润色") { controller.world.pasteboard.string(forType: .string) != nil && parts[0] == "text" || source.finished }
+                try await until("polishing to start") { controller.world.pasteboard.string(forType: .string) != nil && parts[0] == "text" || source.finished }
                 kill(pid, signal == "stop" ? SIGSTOP : SIGKILL)
-                log("对 \(pid) 发了 \(signal)")
+                log("sent \(signal) to \(pid)")
             }
             during = nil
-            if wait { try await until("这一句有结局") { controller.unfinished == 0 } }
+            if wait { try await until("this utterance to settle") { controller.unfinished == 0 } }
             wait = true
-            log("剪贴板现在是: \(controller.world.pasteboard.string(forType: .string) ?? "(空)")")
-            if controller.polisher.pid != before { log("会话进程: \(before ?? 0) 到 \(controller.polisher.pid ?? 0)") }
+            log("clipboard is now: \(controller.world.pasteboard.string(forType: .string) ?? "(empty)")")
+            if controller.polisher.pid != before { log("session process: \(before ?? 0) to \(controller.polisher.pid ?? 0)") }
         }
     }
-    try await until("全部有结局") { controller.unfinished == 0 }
+    try await until("all utterances to settle") { controller.unfinished == 0 }
     try await Task.sleep(for: .seconds(1))
-    log("结束, 剪贴板: \(controller.world.pasteboard.string(forType: .string) ?? "(空)")")
+    log("done, clipboard: \(controller.world.pasteboard.string(forType: .string) ?? "(empty)")")
     controller.polisher.shutdown()
 }
 
@@ -1020,11 +1058,11 @@ func runCLI(_ args: [String]) async throws {
         while !source.finished { try await Task.sleep(for: .milliseconds(20)) }
     } else {
         guard await AVCaptureDevice.requestAccess(for: .audio) else {
-            throw AppError("没有麦克风权限。到「系统设置, 隐私与安全性, 麦克风」里打开启动本程序的那个终端")
+            throw AppError(L("No microphone permission. Allow your terminal in System Settings > Privacy & Security > Microphone."))
         }
         let microphone = Microphone()
         try microphone.start(feed)
-        print("在听。说完按回车。")
+        print(L("Listening. Press Return when you are done."))
         await Task.detached { _ = readLine() }.value
         microphone.stop()
     }
@@ -1040,16 +1078,16 @@ func runCLI(_ args: [String]) async throws {
         return (0..<Int(buffer.frameLength)).reduce(top) { max($0, abs(samples[$1])) }
     }
 
-    print(terms.isEmpty ? "识别结果:" : "识别结果(带词表 \(terms.count) 条):")
-    print(text.isEmpty ? "(没听出话)" : text)
-    print(String(format: "录音 %.1f 秒, 最大音量 %.3f, 从结束到出字 %.2f 秒", seconds, peak,
-                 Double(took.components.seconds) + Double(took.components.attoseconds) / 1e18))
+    print(terms.isEmpty ? L("Recognized:") : L("Recognized with \(String(terms.count)) glossary terms:"))
+    print(text.isEmpty ? L("Heard no speech") : text)
+    let number = { (value: Double, digits: Int) in String(format: "%.\(digits)f", value) }
+    print(L("Recorded \(number(seconds, 1)) s, peak level \(number(Double(peak), 3)), text ready \(number(took / .seconds(1), 2)) s after the end"))
     if !terms.isEmpty {
         let plain = Recognition(terms: [])
         buffers.forEach(plain.feed)
         let text = try await plain.finish()
-        print("同一段声音不带词表:")
-        print(text.isEmpty ? "(没听出话)" : text)
+        print(L("Same audio without the glossary:"))
+        print(text.isEmpty ? L("Heard no speech") : text)
     }
 }
 
@@ -1062,7 +1100,7 @@ let arguments = Array(CommandLine.arguments.dropFirst())
 @MainActor
 func runThenExit(_ work: @escaping @MainActor () async throws -> Void) {
     Task {
-        do { try await work(); exit(0) } catch { print("失败: \(error)"); exit(1) }
+        do { try await work(); exit(0) } catch { print(L("Failed: \(describe(error))")); exit(1) }
     }
 }
 

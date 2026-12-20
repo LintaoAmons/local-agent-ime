@@ -1,0 +1,55 @@
+/* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
+
+/* Badge, top right of the screen */
+"Listening" = "在听";
+"Transcribing" = "正在出字";
+"Heard no speech" = "没听出话";
+"Recognition failed: %@" = "识别失败：%@";
+"Raw text copied, polishing" = "原话已复制，润色中";
+"Polished text copied" = "润色稿已复制";
+"Pasted at the cursor" = "已打到光标处";
+"No Accessibility permission. Copied instead." = "没有辅助功能权限，已复制";
+"Polishing failed. The raw text is in the clipboard." = "润色没成，剪贴板里是原话";
+"Updating the glossary" = "纠正词表中";
+"Saved: %@" = "已记下：%@";
+"Not saved. Please say it again." = "没记下，请再说一次";
+"Reloading the glossary" = "正在重新载入词表";
+"Glossary reloaded" = "词表已重新载入";
+"No microphone permission. Allow it, then hold the keys again." = "没有麦克风权限，允许之后再按一次";
+"Cannot open the microphone: %@" = "麦克风打不开：%@";
+"No microphone available" = "没有可用的麦克风";
+"The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@" = "没装普通话(zh_CN)的听写模型。请到「系统设置，键盘，听写」里添加。已装：%@";
+"Cannot register Control+Option+Space (%@). Another app may be using it." = "Control+Option+空格注册不上(%@)，可能被别的程序占了";
+"Could not change Start at Login: %@" = "登录时自动启动没设成：%@";
+"The recognizer offered no usable audio format" = "识别器没有给出可用的声音格式";
+"Cannot convert audio from %@ to %@" = "声音格式转不了：%@ 到 %@";
+"Cannot allocate an audio buffer" = "申请不到声音缓冲";
+"Cannot find the claude command" = "找不到 claude 命令";
+
+/* Menu */
+"Paste at Cursor" = "直接打到光标处";
+"No permission, copying only. Click to ask again." = "没有权限，当前只进剪贴板。点这里重新申请";
+"Open Glossary" = "打开词表";
+"Reload Glossary" = "重新载入词表";
+"Start at Login" = "登录时自动启动";
+"Polishing session, process %@" = "润色会话进程号 %@";
+"Polishing session not running" = "润色会话没有在跑";
+"Quit" = "退出";
+
+/* glossary.txt headings, written once on first launch */
+"Confirmed" = "人确认过";
+"Learned, to be confirmed" = "学到的，待确认";
+
+/* history.txt */
+"Raw:" = "原话：";
+"Polished:" = "润色：";
+"(failed)" = "(没成)";
+
+/* Command line, --cli */
+"No microphone permission. Allow your terminal in System Settings > Privacy & Security > Microphone." = "没有麦克风权限。到「系统设置，隐私与安全性，麦克风」里允许你用的终端";
+"Listening. Press Return when you are done." = "在听。说完按回车。";
+"Recognized:" = "识别结果：";
+"Recognized with %@ glossary terms:" = "识别结果(带词表 %@ 条)：";
+"Recorded %@ s, peak level %@, text ready %@ s after the end" = "录音 %@ 秒，最大音量 %@，从结束到出字 %@ 秒";
+"Same audio without the glossary:" = "同一段声音不带词表：";
+"Failed: %@" = "失败：%@";

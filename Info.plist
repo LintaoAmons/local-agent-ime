@@ -2,15 +2,16 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+    <key>CFBundleDevelopmentRegion</key><string>en</string>
     <key>CFBundleIdentifier</key><string>local.local-agent-ime</string>
     <key>CFBundleName</key><string>Local Agent IME</string>
     <key>CFBundleDisplayName</key><string>Local Agent IME</string>
     <key>CFBundleExecutable</key><string>local-agent-ime</string>
     <key>CFBundlePackageType</key><string>APPL</string>
-    <key>CFBundleShortVersionString</key><string>1.0</string>
+    <key>CFBundleShortVersionString</key><string>1.1</string>
     <key>LSMinimumSystemVersion</key><string>26.0</string>
     <key>LSUIElement</key><true/>
-    <key>NSMicrophoneUsageDescription</key><string>按住 Control+Option+空格时听你说话。声音只在内存里，不存盘。</string>
-    <key>NSSpeechRecognitionUsageDescription</key><string>用这台 Mac 自带的听写把你的话变成字。</string>
+    <key>NSMicrophoneUsageDescription</key><string>Listens while you hold Control+Option+Space. Audio stays in memory and is never saved.</string>
+    <key>NSSpeechRecognitionUsageDescription</key><string>Turns your speech into text with the dictation built into this Mac.</string>
 </dict>
 </plist>
