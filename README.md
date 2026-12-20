@@ -6,7 +6,7 @@ Despite the name, it is not an input method registered with macOS. It is a menu 
 
 Speak English, Mandarin, or Mandarin with English terms mixed in. One built-in model understands all three, so there is nothing to switch, download or set up.
 
-[中文说明](#中文说明)
+[Website](https://local-agent-ime.pages.dev) | [中文说明](#中文说明)
 
 ## How it works
 
@@ -75,6 +75,8 @@ Needs `swiftc` from Xcode or the Command Line Tools. The first build runs `fetch
     open "build/Local Agent IME.app"
 
 Your own build is signed ad hoc, so macOS may ask for permissions again after each build. `release.sh` is how the maintainer makes the signed and notarized zip.
+
+The website is plain HTML in `site/public`. The maintainer publishes it with `site/deploy.sh`, also after each release, so that its download links point to the new version.
 
 To check recognition alone, from a terminal:
 

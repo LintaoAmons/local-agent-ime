@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Agent IME：Mac 上按住说话，松开就打字</title>
+<meta name="description" content="按住三个键说话，松开后文字就打在光标处。英文、普通话、中英夹杂都行，在本机识别，由 Claude Code 润色。免费开源。">
+<link rel="canonical" href="https://local-agent-ime.pages.dev/zh/">
+<link rel="alternate" hreflang="en" href="https://local-agent-ime.pages.dev/">
+<link rel="alternate" hreflang="zh-Hans" href="https://local-agent-ime.pages.dev/zh/">
+<link rel="alternate" hreflang="x-default" href="https://local-agent-ime.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Local Agent IME">
+<meta property="og:description" content="按住三个键说话，松开后文字就打在光标处。">
+<meta property="og:url" content="https://local-agent-ime.pages.dev/zh/">
+<meta property="og:image" content="https://local-agent-ime.pages.dev/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd02e">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="in">
+  <a class="name" href="/zh/"><img src="/icon.svg" width="30" height="30" alt="">Local Agent IME</a>
+  <a href="#install">安装</a>
+  <a href="#privacy">隐私</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime">GitHub</a>
+  <a href="/" lang="en" hreflang="en">English</a>
+</div></header>
+<main>
+<section class="band sun hero"><div class="in">
+  <div>
+    <div class="keys" role="img" aria-label="Control、Option 和空格键"><kbd>control</kbd><kbd>option</kbd><kbd>空格</kbd></div>
+    <h1><span>按住说话，</span><span>松开就打好字</span></h1>
+    <p>Mac 菜单栏里的语音输入。英文、普通话、中英夹杂都听得懂，识别在本机完成，再由 Claude Code 润色，然后打在光标处。</p>
+    <a class="get" href="__ZIP__">下载 Mac 版</a>
+    <p class="fine">版本 __VERSION__，__SIZE__ MB。免费开源。需要 Apple 芯片和 macOS 26 以上。</p>
+  </div>
+  <!-- 宣传视频好了以后换掉这张图。 -->
+  <figure>
+    <img class="window" src="/history.webp" srcset="/history-820.webp 820w, /history.webp 1640w" sizes="(max-width:860px) 90vw, 700px" width="1640" height="1208" fetchpriority="high" alt="历史窗口。左边是识别原文，带口头语和听错的词；右边是润色后的句子，有英文，也有中英夹杂。">
+    <figcaption>真实应用的历史窗口，英文界面。例句由电脑语音朗读或直接输入。</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="in features">
+  <div class="row">
+    <div>
+      <h2>按住说话</h2>
+      <p>在任何应用里按住 Control+Option+空格，屏幕右上角的小牌子会显示听到了什么。松开后，文字打在光标处，剪贴板里也留一份。它从不按回车，发不发由你。</p>
+    </div>
+    <div class="desk"><img src="/listening-zh.webp" width="702" height="132" style="width:351px" loading="lazy" alt="小牌子上写着 Listening，下面是正在听到的话：帮我把这个 pull request merge 掉。"></div>
+  </div>
+  <div class="row">
+    <div>
+      <h2>中英夹杂也听得懂</h2>
+      <p>应用自带一个语音模型，英文、普通话、夹着英文术语的普通话都能识别。不用切换，不用另外下载或设置，识别也不需要联网。</p>
+    </div>
+    <div class="desk"><img src="/listening.webp" width="674" height="132" style="width:337px" loading="lazy" alt="小牌子正在听一句英文。"></div>
+  </div>
+  <div class="row">
+    <div>
+      <h2>Claude Code 润色</h2>
+      <p>后台的 Claude Code 会话改正听错的词，补标点，去掉口头语。你说什么语言就写什么语言，不翻译。用的是你已经登录的账号，不需要另外的 API 密钥。</p>
+      <p>没有 Claude Code 时，直接打出识别的原话。</p>
+    </div>
+    <ul class="pairs">
+      <li><p class="was">帮我把这个 pull request merge 掉，然后跑一下 backend the chest。</p><p class="now">帮我把这个 pull request merge 掉，然后跑一下 backend 的 test。</p></li>
+      <li><p class="was">呃，那个 definite 之前，先看一下 staging log 有没有报错。</p><p class="now">deploy 之前，先看一下 staging log 有没有报错。</p></li>
+    </ul>
+  </div>
+  <div class="row">
+    <div>
+      <h2>你改过，它就学着写</h2>
+      <p>打开历史，点一句润色后的文字，改成你要的样子，后面的话就照你的用词、语气和标点来。总是听错的词，说一句「纠正，X 是 Y」，就记进词表。</p>
+    </div>
+    <ul class="pairs" lang="en">
+      <li><p class="was"><span lang="zh-Hans">你改这句：</span><s>Hey Sam, the build is green, so we can release after lunch.</s></p><p class="now">Hi Sam, the build is green. We can release after lunch.</p></li>
+      <li><p class="was"><span lang="zh-Hans">下一句原话：</span>hey anna the tests pass so we can merge this afternoon</p><p class="now">Hi Anna, the tests pass. We can merge this afternoon.</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band sun" id="install"><div class="in">
+  <h2>三步装好</h2>
+  <ol class="steps">
+    <li><h3>1. 下载并解压</h3><p><a href="__ZIP__">下载 zip</a>，双击解开。不要用命令行的 <code>unzip</code>，会弄坏应用的签名。</p></li>
+    <li><h3>2. 先移动，再打开</h3><p>先把应用移到「应用程序」。它有开发者签名，经过 Apple 公证，第一次打开时 macOS 只会请你确认它来自互联网。</p></li>
+    <li><h3>3. 允许两项权限</h3><p>麦克风，用来听你说话；辅助功能，用来打到光标处，不给的话文字只进剪贴板。然后在菜单栏找到麦克风图标。</p></li>
+  </ol>
+  <div class="needs">
+    <h3>系统要求</h3>
+    <dl>
+      <div><dt>Mac</dt><dd>Apple 芯片，macOS 26 以上</dd></div>
+      <div><dt>空间</dt><dd>约 200 MB 硬盘，0.7 GB 内存</dd></div>
+      <div><dt>润色</dt><dd>装好并登录 <a href="https://code.claude.com/docs/en/setup">Claude Code</a>。可选。</dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<section class="band night" id="privacy"><div class="in">
+  <h2>什么留在本机，什么会发出去</h2>
+  <div class="privacy">
+    <div><h3>留在本机</h3><ul>
+      <li>你的声音。识别在本机完成，声音只在内存里，从不存盘。</li>
+      <li>历史和词表文件，在 <code>~/.local-agent-ime</code>。应用不会把它们上传到任何地方，历史可以在设置里清空。</li>
+      <li>应用没有遥测，这个网站也没有统计。</li>
+    </ul></div>
+    <div><h3>润色时发出去</h3><ul>
+      <li>用 Claude Code 润色时，识别出的文字、词表和你的修改，会发给 Claude Code 登录的那个服务。</li>
+      <li>润色会话还可能读历史来找规律，读到的内容也会发过去。</li>
+      <li>没有 Claude Code，就不会为润色发出任何内容。</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band credits"><div class="in">
+  <h2>开源，也用了这些开源项目</h2>
+  <p>应用自己的代码用 <a href="https://github.com/LintaoAmons/local-agent-ime/blob/main/LICENSE">MIT 许可</a>。包里还带着：</p>
+  <dl>
+    <div><dt><a href="https://github.com/Gilgamesh-J/X-ASR">X-ASR-zh-en</a></dt><dd>语音模型，X-ASR 项目出品，由 sherpa-onnx 项目转成 ONNX。Apache 2.0。</dd></div>
+    <div><dt><a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a></dt><dd>运行模型，k2-fsa 项目出品。Apache 2.0。</dd></div>
+    <div><dt><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime</a></dt><dd>运行模型，Microsoft 出品。MIT。</dd></div>
+  </dl>
+  <p><a href="https://github.com/LintaoAmons/local-agent-ime/blob/main/ThirdParty/README.md">全部第三方组件</a>，写明版本、校验和与许可证原文。</p>
+</div></section>
+</main>
+<footer><div class="in">
+  <span>Local Agent IME</span>
+  <a href="https://github.com/LintaoAmons/local-agent-ime">源码</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime/releases">全部版本</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime/issues">反馈问题</a>
+</div></footer>
+</body>
+</html>

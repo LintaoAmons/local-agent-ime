@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Local Agent IME: push-to-talk dictation for Mac</title>
+<meta name="description" content="Hold three keys, speak, release. Your words are typed at the cursor. English, Mandarin and both mixed, recognized on your Mac and polished by Claude Code. Free and open source.">
+<link rel="canonical" href="https://local-agent-ime.pages.dev/">
+<link rel="alternate" hreflang="en" href="https://local-agent-ime.pages.dev/">
+<link rel="alternate" hreflang="zh-Hans" href="https://local-agent-ime.pages.dev/zh/">
+<link rel="alternate" hreflang="x-default" href="https://local-agent-ime.pages.dev/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="Local Agent IME">
+<meta property="og:description" content="Hold three keys, speak, release. Your words are typed at the cursor.">
+<meta property="og:url" content="https://local-agent-ime.pages.dev/">
+<meta property="og:image" content="https://local-agent-ime.pages.dev/card.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#ffd02e">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/style.css">
+</head>
+<body>
+<header><div class="in">
+  <a class="name" href="/"><img src="/icon.svg" width="30" height="30" alt="">Local Agent IME</a>
+  <a href="#install">Install</a>
+  <a href="#privacy">Privacy</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime">GitHub</a>
+  <a href="/zh/" lang="zh-Hans" hreflang="zh-Hans">中文</a>
+</div></header>
+<main>
+<section class="band sun hero"><div class="in">
+  <div>
+    <div class="keys" role="img" aria-label="Control, Option and Space keys"><kbd>control</kbd><kbd>option</kbd><kbd>space</kbd></div>
+    <h1>Hold the keys, speak, and your words are typed</h1>
+    <p>Push-to-talk dictation for the Mac menu bar. It understands English, Mandarin and both mixed, on your Mac. Claude Code then tidies the text before it lands at your cursor.</p>
+    <a class="get" href="__ZIP__">Download for Mac</a>
+    <p class="fine">Version __VERSION__, __SIZE__ MB. Free and open source. Needs Apple silicon and macOS 26 or later.</p>
+  </div>
+  <!-- The promo video replaces this picture when it is ready. -->
+  <figure>
+    <img class="window" src="/history.webp" srcset="/history-820.webp 820w, /history.webp 1640w" sizes="(max-width:860px) 90vw, 700px" width="1640" height="1208" fetchpriority="high" alt="The History window. On the left, what was recognized, with filler words and mishearings. On the right, the polished sentences in English and mixed Mandarin and English.">
+    <figcaption>The History window in the real app. These samples were read by a computer voice or typed in.</figcaption>
+  </figure>
+</div></section>
+
+<section class="band"><div class="in features">
+  <div class="row">
+    <div>
+      <h2>Hold to talk</h2>
+      <p>Hold Control+Option+Space in any app. A small badge shows what it hears. Release, and the text is typed at the cursor and kept in the clipboard. It never presses Return, so nothing is sent until you send it.</p>
+    </div>
+    <div class="desk"><img src="/listening.webp" width="674" height="132" style="width:337px" loading="lazy" alt="The badge. It says Listening, with the words heard so far underneath."></div>
+  </div>
+  <div class="row">
+    <div>
+      <h2>Mix Mandarin and English</h2>
+      <p>One speech model ships inside the app and understands English, Mandarin, and Mandarin with English terms in it. There is nothing to switch, download or set up, and recognition does not need the internet.</p>
+    </div>
+    <div class="desk"><img src="/listening-zh.webp" width="702" height="132" style="width:351px" loading="lazy" alt="The badge while hearing a Mandarin sentence that contains the English words pull request, merge and backend."></div>
+  </div>
+  <div class="row">
+    <div>
+      <h2>Polished by Claude Code</h2>
+      <p>A background Claude Code session fixes misheard words, adds punctuation and drops filler words. It keeps your language and does not translate. It uses the account you are already signed in to, with no separate API key.</p>
+      <p>No Claude Code? Your words are typed as recognized.</p>
+    </div>
+    <ul class="pairs">
+      <li><p class="was">Um so I think we should um ship the fix today, and ah, write the release notes tomorrow.</p><p class="now">I think we should ship the fix today, and write the release notes tomorrow.</p></li>
+      <li lang="zh-Hans"><p class="was">帮我把这个 pull request merge 掉，然后跑一下 backend the chest。</p><p class="now">帮我把这个 pull request merge 掉，然后跑一下 backend 的 test。</p></li>
+    </ul>
+  </div>
+  <div class="row">
+    <div>
+      <h2>Learns from your edits</h2>
+      <p>Open History, click a polished sentence and change it. Later sentences follow your wording, tone and punctuation. For a word it keeps mishearing, say “Correction, X is Y” and it goes into your glossary.</p>
+    </div>
+    <ul class="pairs">
+      <li><p class="was">You change this: <s>Hey Sam, the build is green, so we can release after lunch.</s></p><p class="now">Hi Sam, the build is green. We can release after lunch.</p></li>
+      <li><p class="was">You say next: hey anna the tests pass so we can merge this afternoon</p><p class="now">Hi Anna, the tests pass. We can merge this afternoon.</p></li>
+    </ul>
+  </div>
+</div></section>
+
+<section class="band sun" id="install"><div class="in">
+  <h2>Install in three steps</h2>
+  <ol class="steps">
+    <li><h3>1. Download and unzip</h3><p><a href="__ZIP__">Download the zip</a> and double-click it. Do not use the <code>unzip</code> command, which breaks the app’s signature.</p></li>
+    <li><h3>2. Move it, then open it</h3><p>Move the app to Applications first. It is signed and notarized by Apple, so macOS only asks you to confirm that it came from the internet.</p></li>
+    <li><h3>3. Allow two permissions</h3><p>Microphone, to hear you. Accessibility, to type at the cursor; without it the text is only copied. Then look for the microphone in the menu bar.</p></li>
+  </ol>
+  <div class="needs">
+    <h3>What you need</h3>
+    <dl>
+      <div><dt>Mac</dt><dd>Apple silicon, macOS 26 or later</dd></div>
+      <div><dt>Space</dt><dd>About 200 MB of disk and 0.7 GB of memory</dd></div>
+      <div><dt>For polishing</dt><dd><a href="https://code.claude.com/docs/en/setup">Claude Code</a>, installed and signed in. Optional.</dd></div>
+    </dl>
+  </div>
+</div></section>
+
+<section class="band night" id="privacy"><div class="in">
+  <h2>What stays on your Mac, and what does not</h2>
+  <div class="privacy">
+    <div><h3>Stays on your Mac</h3><ul>
+      <li>Your voice. Speech is recognized on the Mac. Audio stays in memory and is never saved.</li>
+      <li>Your history and glossary files, in <code>~/.local-agent-ime</code>. The app uploads them nowhere, and you can clear the history in Settings.</li>
+      <li>The app has no telemetry. This website has no analytics.</li>
+    </ul></div>
+    <div><h3>Sent for polishing</h3><ul>
+      <li>If you use Claude Code, the recognized text, your glossary and your edits go to the service your Claude Code is signed in to.</li>
+      <li>The polishing session may also read your history to find patterns. What it reads is sent there too.</li>
+      <li>Without Claude Code, nothing is sent for polishing.</li>
+    </ul></div>
+  </div>
+</div></section>
+
+<section class="band credits"><div class="in">
+  <h2>Open source, built on open source</h2>
+  <p>The app’s own code is under the <a href="https://github.com/LintaoAmons/local-agent-ime/blob/main/LICENSE">MIT license</a>. It ships with these:</p>
+  <dl>
+    <div><dt><a href="https://github.com/Gilgamesh-J/X-ASR">X-ASR-zh-en</a></dt><dd>The speech model, by the X-ASR project, converted to ONNX by the sherpa-onnx project. Apache 2.0.</dd></div>
+    <div><dt><a href="https://github.com/k2-fsa/sherpa-onnx">sherpa-onnx</a></dt><dd>Runs the model, by the k2-fsa project. Apache 2.0.</dd></div>
+    <div><dt><a href="https://github.com/microsoft/onnxruntime">ONNX Runtime</a></dt><dd>Runs the model, by Microsoft. MIT.</dd></div>
+  </dl>
+  <p><a href="https://github.com/LintaoAmons/local-agent-ime/blob/main/ThirdParty/README.md">All third-party parts</a>, with exact versions, checksums and license texts.</p>
+</div></section>
+</main>
+<footer><div class="in">
+  <span>Local Agent IME</span>
+  <a href="https://github.com/LintaoAmons/local-agent-ime">Source code</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime/releases">All releases</a>
+  <a href="https://github.com/LintaoAmons/local-agent-ime/issues">Report a problem</a>
+</div></footer>
+</body>
+</html>
