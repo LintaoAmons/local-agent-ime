@@ -1,4 +1,4 @@
-// 按住说话 (hold-to-talk)
+// Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
 // 设计: 系统自带的本机识别出字, 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
 // 全部源码在这一个文件里, 用 build.sh 直接 swiftc 编译, 不引第三方库。
 import AppKit
@@ -168,11 +168,18 @@ final class Microphone: AudioSource {
 
 // MARK: - 数据文件夹
 
-/// ~/.hold-to-talk: CLAUDE.md(校对规定), glossary.txt(词表, 程序只读), history.txt(最近 20 条文字)。
+/// ~/.local-agent-ime: CLAUDE.md(校对规定), glossary.txt(词表, 程序只读), history.txt(最近 20 条文字)。
 struct DataFolder {
     let url: URL
     var glossary: URL { url.appendingPathComponent("glossary.txt") }
     private var history: URL { url.appendingPathComponent("history.txt") }
+
+    /// 改名前的数据文件夹整个挪过来。新的已经在了就不动旧的。
+    func adopt(_ old: URL) throws {
+        let files = FileManager.default
+        guard files.fileExists(atPath: old.path), !files.fileExists(atPath: url.path) else { return }
+        try files.moveItem(at: old, to: url)
+    }
 
     /// 缺什么建什么, 已有的文件不动。
     func prepare() throws {
@@ -235,7 +242,7 @@ private let polishRules = """
 /// 所以向用户的 shell 要一份完整环境。5 秒拿不到就用本进程自己的。
 private func loginShellEnvironment() -> [String: String] {
     let own = ProcessInfo.processInfo.environment
-    let shell = Process(), pipe = Pipe(), marker = "__HOLD_TO_TALK__"
+    let shell = Process(), pipe = Pipe(), marker = "__LOCAL_AGENT_IME__"
     shell.executableURL = URL(fileURLWithPath: own["SHELL"] ?? "/bin/zsh")
     shell.arguments = ["-lic", "printf '\(marker)'; /usr/bin/env -0"]
     shell.standardInput = FileHandle.nullDevice
@@ -530,7 +537,7 @@ final class HoldKey {
         }, kinds.count, kinds, me, nil)
         var reference: EventHotKeyRef?
         let status = RegisterEventHotKey(UInt32(kVK_Space), UInt32(controlKey | optionKey),
-                                         EventHotKeyID(signature: 0x4854_544B, id: 1),
+                                         EventHotKeyID(signature: 0x4C41_494D, id: 1),
                                          GetApplicationEventTarget(), 0, &reference)
         guard status == noErr else { throw AppError("Control+Option+空格 注册不上(\(status))，可能被别的程序占了") }
     }
@@ -758,8 +765,12 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private static let typeKey = "typeAtCursor"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
-        let folder = DataFolder(url: FileManager.default.homeDirectoryForCurrentUser.appendingPathComponent(".hold-to-talk"))
-        let prepared = Result { try folder.prepare() }
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let folder = DataFolder(url: home.appendingPathComponent(".local-agent-ime"))
+        let prepared = Result {
+            try folder.adopt(home.appendingPathComponent(".hold-to-talk"))
+            try folder.prepare()
+        }
         controller = Controller(folder: folder, polisher: Polisher(folder: folder), world: Surroundings())
         controller.typeAtCursor = UserDefaults.standard.bool(forKey: Self.typeKey)
         controller.onListening = { [weak self] in self?.setIcon(listening: $0) }
@@ -781,7 +792,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     func applicationWillTerminate(_ notification: Notification) { controller.polisher.shutdown() }
 
     private func setIcon(listening: Bool) {
-        item.button?.image = NSImage(systemSymbolName: listening ? "mic.fill" : "mic", accessibilityDescription: "按住说话")
+        item.button?.image = NSImage(systemSymbolName: listening ? "mic.fill" : "mic", accessibilityDescription: "Local Agent IME")
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
@@ -870,7 +881,7 @@ final class FileSource: AudioSource {
     func stop() { task?.cancel() }
 }
 
-/// hold-to-talk --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] 动作...
+/// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
 ///       | kill | reload | menu | typing:on/off | ax:on/off | sleep:秒
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
@@ -904,7 +915,7 @@ func runTest(_ arguments: [String]) async throws {
     var world = Surroundings()
     world.makeSource = { source }
     world.microphoneAllowed = { true }
-    world.pasteboard = NSPasteboard(name: .init("hold-to-talk-test-\(getpid())"))
+    world.pasteboard = NSPasteboard(name: .init("local-agent-ime-test-\(getpid())"))
     world.cursorPermitted = { permitted }
     world.paste = { log("按 Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
     world.ding = { log("响一声") }
@@ -985,7 +996,7 @@ func runTest(_ arguments: [String]) async throws {
 
 // MARK: - 命令行: 第一步的验证工具, 换一台 Mac 时也先跑它
 
-/// hold-to-talk --cli [--glossary 词表] [--file 音频]
+/// local-agent-ime --cli [--glossary 词表] [--file 音频]
 /// 带词表时把同一段声音(只在内存里)不带词表再识别一遍, 好对照词表有没有用。
 func runCLI(_ args: [String]) async throws {
     func value(_ name: String) -> String? {

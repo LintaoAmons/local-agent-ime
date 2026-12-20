@@ -1,6 +1,8 @@
-# PROJECT_NAME
+# Local Agent IME
 
 Push-to-talk dictation for the macOS menu bar. Hold Control+Option+Space, speak, release: the recognized text goes to the clipboard, then is replaced by a version polished by Claude Code.
+
+Despite the name, it is not an input method registered with macOS. It is a menu bar app, so it does not appear under System Settings > Keyboard > Input Sources.
 
 It is made for dictating Chinese mixed with English technical terms. The interface is in Chinese, and recognition uses the Mandarin (zh_CN) model.
 
@@ -38,19 +40,19 @@ If you would rather not run an unsigned download, build it from source.
 Needs `swiftc` from Xcode or the Command Line Tools. There are no third-party dependencies.
 
     ./build.sh
-    open build/按住说话.app
+    open "build/Local Agent IME.app"
 
 To check recognition alone, from a terminal:
 
-    ./build/按住说话.app/Contents/MacOS/hold-to-talk --cli --glossary sample-glossary.txt
+    "./build/Local Agent IME.app/Contents/MacOS/local-agent-ime" --cli --glossary sample-glossary.txt
 
 To run the automated check, which uses no microphone, your real clipboard or other windows (it does use Claude Code):
 
-    ./build/按住说话.app/Contents/MacOS/hold-to-talk --test /tmp/some-folder "text:一句原话" recording.aiff
+    "./build/Local Agent IME.app/Contents/MacOS/local-agent-ime" --test /tmp/some-folder "text:一句原话" recording.aiff
 
 ## Data and privacy
 
-Everything is kept in `~/.hold-to-talk`:
+Everything is kept in `~/.local-agent-ime`:
 
 - `CLAUDE.md`: the polishing instructions
 - `glossary.txt`: your glossary. After editing, choose 重新载入词表 (reload glossary) in the menu.
@@ -64,7 +66,7 @@ The recognized text and your glossary are sent to the service your Claude Code i
 
 ## 中文说明
 
-Mac 菜单栏小程序。按住 Control+Option+空格说话，松开后原话进剪贴板，一两秒后换成润色稿。识别用系统自带的本机听写，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
+Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系统的输入法列表里。按住 Control+Option+空格说话，松开后原话进剪贴板，一两秒后换成润色稿。识别用系统自带的本机听写，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
 
 **要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上中文(普通话)；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
 
@@ -72,6 +74,6 @@ Mac 菜单栏小程序。按住 Control+Option+空格说话，松开后原话进
 
 **授权**：麦克风必须给，第一次按住键时会问，允许后再按一次。辅助功能只有打开「直接打到光标处」才需要。
 
-**从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`，再 `open build/按住说话.app`。每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
+**从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`，再 `open "build/Local Agent IME.app"`。每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
 
 **开机自启**：菜单里勾「登录时自动启动」。勾之后不要移动应用的位置。
