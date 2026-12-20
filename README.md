@@ -11,7 +11,7 @@ Speak English, Mandarin, or Mandarin with English terms mixed in. There is nothi
 ## How it works
 
 - Speech is recognized on your Mac by the system's own dictation model. Audio stays in memory and is never written to disk.
-- An English and a Mandarin recognizer hear the same audio. When neither is sure, which is typical of mixed speech, what both of them heard goes to the polishing step.
+- An English and a Mandarin recognizer hear the same audio. When neither is sure, which is typical of mixed speech, known English terms that the English side heard replace what the Mandarin side misheard at the same moment, and what both heard goes to the polishing step. Known terms are about 50 common programming words plus your glossary, so add the terms you use.
 - The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If that fails or takes over 15 seconds, the raw text stays in the clipboard.
 - The polished text is also typed at the cursor, by pressing Command+V for you. It never presses Return. To only copy, change Polished text in Settings.
 - A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.

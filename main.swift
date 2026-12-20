@@ -82,10 +82,10 @@ struct Heard: Sendable {
     /// 夹杂时允许从英文那边补进来的词。
     var vocabulary: [String] = []
 
-    /// 合成人声实测: 整句英文时英文高出 0.4 以上, 中文里夹英文词时两边都在 0.2 到 0.65, 相差不到 0.1。
+    /// 合成人声实测: 整句英文时英文高出 0.42 以上, 中文里夹英文词时多数不超过 0.27。
     /// 夹杂的话归中文, 因为中文识别器认得英文词, 反过来不行。
     private var isEnglish: Bool {
-        !english.text.isEmpty && (chinese.text.isEmpty || english.confidence > chinese.confidence + 0.15)
+        !english.text.isEmpty && (chinese.text.isEmpty || english.confidence > chinese.confidence + 0.35)
     }
     private var unsure: Bool { (isEnglish ? english : chinese).confidence < 0.8 }
     var text: String { isEnglish ? english.text : unsure ? mixed() : chinese.text }
