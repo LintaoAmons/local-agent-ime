@@ -69,6 +69,9 @@ kbd:last-child{flex:0 1 190px;justify-content:center}
 .cap button[hidden]{display:block;visibility:hidden}   /* keeps its place until demo.js shows it */
 .cap button:hover{background:var(--hover)}
 
+.film{margin-top:28px;font-size:13px;color:var(--muted)}
+.film video{display:block;width:100%;height:auto;aspect-ratio:16/9;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;background:#fff}
+
 /* Where the text goes */
 .path{display:grid;gap:34px;margin-top:36px}
 .mac{position:relative;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:28px;padding:44px 22px 22px;border:1px solid var(--ink);border-radius:12px}
