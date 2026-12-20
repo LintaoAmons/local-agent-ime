@@ -3,7 +3,10 @@
 /* Badge, top right of the screen */
 "Starting a new session" = "正在開始新的工作階段";
 "New session ready" = "新的工作階段已就緒";
-"The %@ speech model is not installed. Choose Automatic in Settings." = "沒有安裝%@的語音模型，請在設定中改成自動。";
+"Ready. Hold Control+Option+Space and speak." = "可以用了。按住 Control+Option+空白鍵說話。";
+"The speech model did not load. Please download the app again." = "辨識模型沒讀出來，請重新下載 App";
+"%@ is missing" = "缺少 %@";
+"The speech model could not be read" = "辨識模型讀不出來";
 "Listening" = "聆聽中";
 "Transcribing" = "正在轉成文字";
 "Heard no speech" = "沒有聽到說話";
@@ -21,7 +24,6 @@
 "No microphone permission. Allow it, then hold the keys again." = "沒有麥克風權限，允許之後再按住一次";
 "Cannot open the microphone: %@" = "無法開啟麥克風：%@";
 "No microphone available" = "沒有可用的麥克風";
-"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "沒有安裝語音模型。請到「系統設定 > 鍵盤 > 聽寫」加入英文或普通話。";
 "Cannot register Control+Option+Space (%@). Another app may be using it." = "無法註冊 Control+Option+空白鍵(%@)，可能被其他程式佔用";
 "Could not change Start at Login: %@" = "無法更改登入時自動啟動：%@";
 "The recognizer offered no usable audio format" = "辨識器沒有提供可用的聲音格式";
@@ -30,12 +32,6 @@
 "Cannot find the claude command" = "找不到 claude 指令";
 
 /* Main window */
-"Installed" = "已安裝";
-"Not installed" = "未安裝";
-"English is not installed, so English will be misheard." = "沒有安裝英文，說英文會認錯。";
-"Mandarin is not installed, so Chinese will be misheard." = "沒有安裝普通話，說中文會認錯。";
-"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "在「鍵盤」設定中捲到最下面的「聽寫」，將它打開，並在「語言」旁加入缺少的語言。下載完成後，這一頁會自動更新。";
-"Open Keyboard Settings…" = "打開鍵盤設定…";
 "Claude Session" = "Claude 工作階段";
 "Start a New Session" = "開始新的工作階段";
 "You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "這裡只能看，不能輸入，所以不會弄壞它。卡住時開始新的工作階段即可，詞彙表和歷史記錄都會保留。";
@@ -69,9 +65,11 @@
 "Copy to the clipboard only" = "只拷貝到剪貼板";
 "Accessibility permission is missing, so text is only copied." = "沒有輔助使用權限，文字只會拷貝。";
 "Allow…" = "前往允許…";
-"Speech" = "辨識語言";
-"Automatic" = "自動";
-"Automatic handles English, Mandarin and both mixed." = "自動可以辨識英文、普通話和中英夾雜。";
+"Speech" = "辨識";
+"Built-in model" = "內建的模型";
+"System dictation" = "系統聽寫";
+"Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "聽得懂英文、國語和中英夾雜。在這台 Mac 上執行，什麼都不用裝。";
+"The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "內建的模型沒讀出來，現在用的是系統聽寫，中英夾雜更容易聽錯。請重新下載 App。(%@)";
 "Clear History…" = "清除歷史記錄…";
 "Kept on this Mac in %@" = "儲存在這台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "要刪除所有歷史記錄嗎？刪除後無法還原。詞彙表會保留。";
@@ -97,8 +95,6 @@
 "Open Glossary" = "開啟詞彙表";
 "Reload Glossary" = "重新載入詞彙表";
 "Start at Login" = "登入時自動啟動";
-"English" = "英文";
-"Mandarin" = "普通話";
 "Quit" = "結束";
 
 /* glossary.txt headings, written once on first launch */

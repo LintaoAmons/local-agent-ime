@@ -4,14 +4,15 @@ Push-to-talk dictation for the macOS menu bar. Hold Control+Option+Space, speak,
 
 Despite the name, it is not an input method registered with macOS. It is a menu bar app, so it does not appear under System Settings > Keyboard > Input Sources.
 
-Speak English, Mandarin, or Mandarin with English terms mixed in. There is nothing to switch: both recognizers listen at the same time and the more confident one is used. You can fix one language in Settings.
+Speak English, Mandarin, or Mandarin with English terms mixed in. One built-in model understands all three, so there is nothing to switch, download or set up.
 
 [中文说明](#中文说明)
 
 ## How it works
 
-- Speech is recognized on your Mac by the system's own dictation model. Audio stays in memory and is never written to disk.
-- An English and a Mandarin recognizer hear the same audio. When neither is sure, which is typical of mixed speech, known English terms that the English side heard replace what the Mandarin side misheard at the same moment, and what both heard goes to the polishing step. Known terms are about 50 common programming words plus your glossary, so add the terms you use.
+- Speech is recognized on your Mac by a model that ships inside the app ([X-ASR](https://github.com/Gilgamesh-J/X-ASR), run by [sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)). Audio stays in memory and is never written to disk.
+- The model is told to expect about 50 common programming words plus your glossary, so add the terms you use. Entries with digits, or with characters the model does not know, are left out of this hint but still used for polishing.
+- If the model cannot be loaded, the app falls back to the dictation built into macOS and says so in Settings.
 - The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If that fails or takes over 15 seconds, the raw text stays in the clipboard.
 - The polished text is also typed at the cursor, by pressing Command+V for you. It never presses Return. To only copy, change Polished text in Settings.
 - A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.
@@ -51,23 +52,24 @@ Your last 20 edits are given to every new session. The session may also read the
 ## Requirements
 
 - A Mac with Apple silicon, macOS 26 or later
-- The dictation models for the languages you speak: System Settings > Keyboard > Dictation, add English (US) and Mandarin (China mainland). The app never downloads a model. Settings shows which models are installed and has a button to Keyboard settings, where Dictation is at the bottom of the page. The app also reminds you once at launch if one is missing.
+- About 200 MB of disk space and 0.7 GB of memory
 - For polishing: [Claude Code](https://code.claude.com), installed and logged in. No separate API key is needed. Without it you should still get the raw text (not tested).
 
 ## Install
 
 1. Download the zip from Releases and double-click it to unzip. Do not use the `unzip` command, which breaks the app's signature. Then move the app to Applications before opening it.
 2. Open it. The app is signed with a Developer ID and notarized by Apple, so macOS only asks you to confirm that it was downloaded from the internet.
-3. A microphone icon appears in the menu bar. Click it for History and Settings. There is no Dock icon.
+3. Allow the microphone, then allow Accessibility. That is all the setup there is: the speech model is already inside the app, which is why the download is about 150 MB.
+4. A microphone icon appears in the menu bar. Click it for History and Settings. There is no Dock icon.
 
 ## Permissions
 
-- **Microphone** (required): asked the first time you hold the keys. Allow it, then hold them again.
+- **Microphone** (required): asked the first time you open the app.
 - **Accessibility**: needed to type at the cursor. The app asks at launch while this is on and the permission is missing. Without it, the text is only copied and the app tells you so.
 
 ## Build from source
 
-Needs `swiftc` from Xcode or the Command Line Tools. There are no third-party dependencies.
+Needs `swiftc` from Xcode or the Command Line Tools. The first build runs `fetch.sh`, which downloads the speech model and sherpa-onnx (about 160 MB) into `vendor/` and checks them against fixed checksums. They are not in git.
 
     ./build.sh
     open "build/Local Agent IME.app"
@@ -94,22 +96,32 @@ These files stay on this Mac and the app uploads them nowhere. Polishing does us
 
 ## License
 
-[MIT](LICENSE)
+The code in this repository is [MIT](LICENSE).
+
+The app also contains work by others, under their own licenses:
+
+- **X-ASR-zh-en** speech model by the [X-ASR](https://github.com/Gilgamesh-J/X-ASR) project, converted to ONNX by the sherpa-onnx project. Apache 2.0.
+- **[sherpa-onnx](https://github.com/k2-fsa/sherpa-onnx)** by the k2-fsa project. Apache 2.0.
+- **[ONNX Runtime](https://github.com/microsoft/onnxruntime)** by Microsoft. MIT.
+
+[ThirdParty](ThirdParty/README.md) has the exact versions, download links, checksums and license texts. They are also inside the app, in `Contents/Resources/Licenses`.
 
 ## 中文说明
 
-Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系统的输入法列表里。按住 Control+Option+空格说话，松开后原话进剪贴板，一两秒后换成润色稿。识别用系统自带的本机听写，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
+Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系统的输入法列表里。按住 Control+Option+空格说话，松开后原话进剪贴板，一两秒后换成润色稿。识别用应用自带的模型，在本机运行，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
 
-**语言**：说英文、普通话或中英夹杂都可以，不用切换：两个识别器同时听，用更有把握的那个，都没把握时两边听到的都交给润色。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
+**语言**：说英文、普通话或中英夹杂都可以，不用切换，也不用下载或设置：应用自带一个三种都听得懂的模型。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
-**要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上你要说的语言，英文(美国)和中文(普通话)，应用不会自己下载，设置里会标出缺哪种，并有按钮打开「键盘」设置，听写在那一页最下面；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
+**要求**：Apple 芯片，macOS 26 以上，约 200 MB 硬盘和 0.7 GB 内存；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
 
-**安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。
+**安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。模型已经在包里，所以下载约 150 MB。
 
-**授权**：麦克风必须给，第一次按住键时会问，允许后再按一次。辅助功能用来直接打到光标处(默认开)，没给时启动会提示，文字只进剪贴板；不想要就在设置里改成只复制。
+**授权**：麦克风必须给，第一次打开时会问。辅助功能用来直接打到光标处(默认开)，没给时启动会提示，文字只进剪贴板；不想要就在设置里改成只复制。
 
-**从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`，再 `open "build/Local Agent IME.app"`。自己编译的是临时签名，每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
+**从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`(第一次会下载模型和推理库，约 160 MB，按校验和核对)，再 `open "build/Local Agent IME.app"`。自己编译的是临时签名，每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
 
 **历史**：菜单栏点开的窗口里有历史、设置和 Claude 会话三页。Claude 会话那页能看到润色会话在不在跑、最近收发了什么，只能看，卡住了可以换一个新的。历史按时间倒序，可以搜索，左边识别原文，右边润色后。点右边的文字可以改，确认后会告诉润色会话，它以后照你的写法来；只属于某一句的内容不会带到别的话里。单个词听错，用「纠正，X 是 Y」改词表更合适，识别和润色都用得上。历史存在 `~/.local-agent-ime/history.jsonl`，只在这台 Mac 上，在设置里可以清空；但润色会话读到的内容会发给 Claude Code 登录的那个服务。
 
 **开机自启**：在设置里打开「登录时自动启动」。打开之后不要移动应用的位置。
+
+**许可**：本仓库的代码是 MIT。应用里带的 X-ASR 模型(由 sherpa-onnx 项目转成 ONNX)和 sherpa-onnx 是 Apache 2.0，ONNX Runtime 是 MIT。版本、下载地址、校验和和许可证原文见 [ThirdParty](ThirdParty/README.md)。

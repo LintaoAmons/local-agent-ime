@@ -3,7 +3,10 @@
 /* Badge, top right of the screen */
 "Starting a new session" = "正在换新会话";
 "New session ready" = "新会话好了";
-"The %@ speech model is not installed. Choose Automatic in Settings." = "没装%@的语音模型，请在设置里改成自动。";
+"Ready. Hold Control+Option+Space and speak." = "可以用了。按住 Control+Option+空格说话。";
+"The speech model did not load. Please download the app again." = "识别模型没读出来，请重新下载应用";
+"%@ is missing" = "缺少 %@";
+"The speech model could not be read" = "识别模型读不出来";
 "Listening" = "在听";
 "Transcribing" = "正在出字";
 "Heard no speech" = "没听出话";
@@ -21,7 +24,6 @@
 "No microphone permission. Allow it, then hold the keys again." = "没有麦克风权限，允许之后再按一次";
 "Cannot open the microphone: %@" = "麦克风打不开：%@";
 "No microphone available" = "没有可用的麦克风";
-"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "没装语音模型。请到「系统设置，键盘，听写」里添加英文或普通话。";
 "Cannot register Control+Option+Space (%@). Another app may be using it." = "Control+Option+空格注册不上(%@)，可能被别的程序占了";
 "Could not change Start at Login: %@" = "登录时自动启动没设成：%@";
 "The recognizer offered no usable audio format" = "识别器没有给出可用的声音格式";
@@ -30,12 +32,6 @@
 "Cannot find the claude command" = "找不到 claude 命令";
 
 /* Main window */
-"Installed" = "已装";
-"Not installed" = "没装";
-"English is not installed, so English will be misheard." = "没装英文，说英文会认错。";
-"Mandarin is not installed, so Chinese will be misheard." = "没装普通话，说中文会认错。";
-"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "在「键盘」设置里拉到最下面的「听写」，打开它，在「语言」旁边加上缺的语言。下载完这一页会自己更新。";
-"Open Keyboard Settings…" = "打开键盘设置…";
 "Claude Session" = "Claude 会话";
 "Start a New Session" = "换一个新会话";
 "You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "这里只能看，不能打字，所以弄不坏它。卡住了就换一个新会话，词表和历史都还在。";
@@ -69,9 +65,11 @@
 "Copy to the clipboard only" = "只复制到剪贴板";
 "Accessibility permission is missing, so text is only copied." = "没有辅助功能权限，文字只进剪贴板。";
 "Allow…" = "去允许…";
-"Speech" = "识别语言";
-"Automatic" = "自动";
-"Automatic handles English, Mandarin and both mixed." = "自动可以识别英文、普通话和中英夹杂。";
+"Speech" = "识别";
+"Built-in model" = "自带的模型";
+"System dictation" = "系统听写";
+"Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "听得懂英文、普通话和中英夹杂。在这台 Mac 上运行，什么都不用装。";
+"The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "自带的模型没读出来，现在用的是系统听写，中英夹杂更容易听错。请重新下载应用。(%@)";
 "Clear History…" = "清空历史…";
 "Kept on this Mac in %@" = "存在这台 Mac 的 %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "删除全部历史？删了找不回来。词表会保留。";
@@ -97,8 +95,6 @@
 "Open Glossary" = "打开词表";
 "Reload Glossary" = "重新载入词表";
 "Start at Login" = "登录时自动启动";
-"English" = "英文";
-"Mandarin" = "普通话";
 "Quit" = "退出";
 
 /* glossary.txt headings, written once on first launch */

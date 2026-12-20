@@ -1,12 +1,11 @@
 // Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
-// 设计: 系统自带的本机识别出字(中文英文各一个识别器同时听), 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
-// 这个文件是主流程; History.swift 是历史记录, MainWindow.swift 是主窗口。用 build.sh 直接 swiftc 编译, 不引第三方库。
+// 设计: 自带的识别模型在本机出字, 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
+// 这个文件是主流程; Recognition.swift 是识别, History.swift 是历史记录, MainWindow.swift 是主窗口。
+// 用 build.sh 直接 swiftc 编译; 唯一的第三方库是跑模型用的 sherpa-onnx, 静态链接。
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
-import os
 import ServiceManagement
-import Speech
 
 struct AppError: Error, CustomStringConvertible {
     let description: String
@@ -44,287 +43,6 @@ func glossaryTerms(_ url: URL) throws -> [String] {
             return line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
         }
         .filter { !$0.isEmpty && seen.insert($0).inserted }
-}
-
-// MARK: - 识别
-
-/// 一个识别器到目前为止听到的整段话和它的把握(0 到 1, 按字数平均)。
-struct Candidate: Sendable {
-    /// 连着认出来的一小段, 中文大约一个词, 英文一个词。时间是它在录音里的位置, 单位秒。
-    struct Piece: Sendable { var text: String, confidence: Double, start: Double, end: Double }
-    var text = "", confidence = 0.0
-    var pieces: [Piece] = []
-
-    init() {}
-    init(_ heard: AttributedString) {
-        text = String(heard.characters).trimmingCharacters(in: .whitespacesAndNewlines)
-        var sum = 0.0, count = 0.0
-        for run in heard.runs {
-            let confidence = run.transcriptionConfidence ?? 0
-            if let range = run.audioTimeRange {
-                pieces.append(Piece(text: String(heard[run.range].characters), confidence: confidence,
-                                    start: range.start.seconds, end: range.end.seconds))
-            }
-            guard run.transcriptionConfidence != nil else { continue }
-            let length = Double(heard[run.range].characters.count)
-            sum += confidence * length
-            count += length
-        }
-        confidence = count > 0 ? sum / count : 0
-    }
-}
-
-/// 几个识别器听同一段声音, 谁有把握用谁, 所以不用人切换语言。
-struct Heard: Sendable {
-    var chinese = Candidate(), english = Candidate()
-    /// 也是英文, 但被提示过词表和常用词: 整句不如上一个准, 夹在中文里的单个英文词抓得更多。
-    var englishTerms = Candidate()
-    /// 夹杂时允许从英文那边补进来的词。
-    var vocabulary: [String] = []
-
-    /// 合成人声实测: 整句英文时英文高出 0.42 以上, 中文里夹英文词时多数不超过 0.27。
-    /// 夹杂的话归中文, 因为中文识别器认得英文词, 反过来不行。
-    private var isEnglish: Bool {
-        !english.text.isEmpty && (chinese.text.isEmpty || english.confidence > chinese.confidence + 0.35)
-    }
-    private var unsure: Bool { (isEnglish ? english : chinese).confidence < 0.8 }
-    var text: String { isEnglish ? english.text : unsure ? mixed() : chinese.text }
-    /// 没把握时(多半是夹杂), 别的识别器听到的也给润色会话参考: 各自听错的地方往往不同。
-    var hint: String? {
-        let others = (isEnglish ? [chinese] : [english, englishTerms]).map(\.text).filter { !$0.isEmpty }
-        return unsure && !others.isEmpty ? others.joined(separator: " | ") : nil
-    }
-
-    /// 中文识别器常把夹着的英文词听成别的字。英文那边在同一时刻听到了认识的词, 而中文这边没把握, 就换成那个词。
-    /// 只认 vocabulary 里的词: 英文识别器听中文时会编出一堆词, 不能都信。
-    private func mixed() -> String {
-        struct Slot { var piece: Candidate.Piece, replaced = false }
-        func key(_ text: String) -> String { String(text.lowercased().filter { $0.isASCII && ($0.isLetter || $0.isNumber) }) }
-        let terms = Dictionary(vocabulary.filter { $0.allSatisfy(\.isASCII) }.map { (key($0), $0) }, uniquingKeysWith: { first, _ in first })
-            .filter { !$0.key.isEmpty }
-        var found: [Candidate.Piece] = []
-        for candidate in [english, englishTerms] {
-            let words = candidate.pieces.filter { !key($0.text).isEmpty }
-            var at = 0
-            while at < words.count {
-                // 先试三个词连起来, 好认出 pull request, 也认出被拆开的 work space
-                let match = [3, 2, 1].lazy.filter { at + $0 <= words.count }.compactMap { count in
-                    terms[words[at..<at + count].map { key($0.text) }.joined()].map { (count, $0) }
-                }.first
-                guard let (count, term) = match else { at += 1; continue }
-                let group = words[at..<at + count]
-                found.append(.init(text: term, confidence: group.map(\.confidence).reduce(0, +) / Double(count),
-                                   start: group.first!.start, end: group.last!.end))
-                at += count
-            }
-        }
-        var slots = chinese.pieces.map { Slot(piece: $0) }
-        for word in found.filter({ $0.confidence >= 0.2 }).sorted(by: { $0.confidence > $1.confidence }) {
-            let near = slots.filter { $0.piece.end > word.start - 0.4 && $0.piece.start < word.end + 0.4 }
-            if key(near.map(\.piece.text).joined()).contains(key(word.text)) { continue }   // 中文这边已经认对了
-            let edge = (word.end - word.start) * 0.1, middle = (word.start + word.end) / 2
-            var hit = slots.indices.filter {
-                let center = (slots[$0].piece.start + slots[$0].piece.end) / 2
-                return center >= word.start + edge && center <= word.end - edge
-            }
-            if hit.isEmpty { hit = slots.indices.filter { slots[$0].piece.start <= middle && middle <= slots[$0].piece.end } }
-            guard let first = hit.first, let last = hit.last,
-                  hit.allSatisfy({ !slots[$0].replaced && slots[$0].piece.confidence < 0.7 }) else { continue }
-            let marks = slots[first...last].map(\.piece.text).joined().filter { "，。？！、".contains($0) }
-            slots.replaceSubrange(first...last, with: [Slot(
-                piece: .init(text: " \(word.text) \(marks)", confidence: 1, start: slots[first].piece.start, end: slots[last].piece.end),
-                replaced: true)])
-        }
-        guard slots.contains(where: \.replaced) else { return chinese.text }
-        return slots.map(\.piece.text).joined()
-            .replacingOccurrences(of: " +", with: " ", options: .regularExpression)
-            .replacingOccurrences(of: " ([，。？！、])", with: "$1", options: .regularExpression)
-            .trimmingCharacters(in: .whitespacesAndNewlines)
-    }
-}
-
-/// 这台 Mac 装好了哪种语言的模型。
-struct InstalledSpeech: Equatable { var english = true, mandarin = true }
-
-/// 一种语言的识别器。listen 每有新结果就报一次到目前为止的整段话, 结束时返回最后的。
-private struct Recognizer {
-    typealias Report = @Sendable (Candidate) -> Void
-    let language: WritableKeyPath<Heard, Candidate> & Sendable
-    let module: any SpeechModule
-    let listen: @Sendable (@escaping Report) async throws -> Candidate
-
-    init(_ language: WritableKeyPath<Heard, Candidate> & Sendable, _ transcriber: DictationTranscriber) {
-        (self.language, module) = (language, transcriber)
-        listen = { try await Self.collect(transcriber.results, { ($0.text, $0.isFinal) }, $0) }
-    }
-    init(_ language: WritableKeyPath<Heard, Candidate> & Sendable, _ transcriber: SpeechTranscriber) {
-        (self.language, module) = (language, transcriber)
-        listen = { try await Self.collect(transcriber.results, { ($0.text, $0.isFinal) }, $0) }
-    }
-
-    private static func collect<Results: AsyncSequence>(
-        _ results: Results, _ read: (Results.Element) -> (AttributedString, Bool), _ report: Report
-    ) async throws -> Candidate {
-        var heard = AttributedString()
-        for try await result in results {
-            let (piece, isFinal) = read(result)
-            report(Candidate(heard + piece))
-            if isFinal { heard += piece }
-        }
-        return Candidate(heard)
-    }
-
-    /// 只查不下载: 装了哪种语言的模型就用哪种, 一种都没有才报错。
-    /// 英文先用 SpeechTranscriber, 实测比听写模型准; 它不在系统设置里, 没有时退回英文听写模型。
-    static func installed(_ choice: SpeechChoice = .automatic) async throws -> [Recognizer] {
-        func has(_ locale: Locale?, in installed: [Locale]) -> Locale? {
-            locale.flatMap { wanted in installed.contains { $0.identifier(.bcp47) == wanted.identifier(.bcp47) } ? wanted : nil }
-        }
-        func dictation(_ identifier: String) async -> DictationTranscriber? {
-            let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: identifier))
-            return has(locale, in: await DictationTranscriber.installedLocales).map {
-                DictationTranscriber(locale: $0, contentHints: [], transcriptionOptions: [.punctuation],
-                                     reportingOptions: [.volatileResults], attributeOptions: [.transcriptionConfidence, .audioTimeRange])
-            }
-        }
-        var found: [Recognizer] = []
-        if choice != .english, let chinese = await dictation("zh_CN") { found.append(Recognizer(\.chinese, chinese)) }
-        let english = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en_US"))
-        if choice == .mandarin {
-        } else if let locale = has(english, in: await SpeechTranscriber.installedLocales) {
-            found.append(Recognizer(\.english, SpeechTranscriber(
-                locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults],
-                attributeOptions: [.transcriptionConfidence, .audioTimeRange])))
-            if choice == .automatic, let terms = await dictation("en_US") { found.append(Recognizer(\.englishTerms, terms)) }
-        } else if let english = await dictation("en_US") {
-            found.append(Recognizer(\.english, english))
-        }
-        guard !found.isEmpty else {
-            if choice != .automatic { throw AppError(L("The \(choice.name) speech model is not installed. Choose Automatic in Settings.")) }
-            throw AppError(L("No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation."))
-        }
-        return found
-    }
-}
-
-/// 常见开发用词, 帮着认出夹在中文里的英文。排在词表后面。
-/// 不宜再加很多: 实测加到两百多个, 认对的反而少了。个人的词放词表。
-private let commonTerms = [
-    "API", "agent", "backend", "branch", "bug", "build", "button", "cache", "class", "commit", "component", "config",
-    "daemon", "database", "debug", "deploy", "Docker", "endpoint", "error", "frontend", "function", "GitHub", "log",
-    "login", "login page", "main", "merge", "prompt", "pull request", "push", "query", "README", "rebase", "release", "repo",
-    "request", "response", "retry", "review", "run", "schema", "server", "service", "session", "staging", "test",
-    "token", "workspace",
-]
-
-/// 一段话的识别。声音经 AsyncStream 进来, 流本身就是缓冲: 麦克风可以先开,
-/// 识别器晚几百毫秒就绪也不丢开头。流结束后 finish() 返回整段话。
-final class Recognition {
-    private let input: AsyncStream<AVAudioPCMBuffer>.Continuation
-    private let task: Task<Heard, Error>
-
-    /// onPartial 在后台线程被调用, 给的是到目前为止的整段文字(还会变)。
-    init(terms: [String], speech: SpeechChoice = .automatic, onPartial: (@Sendable (String) -> Void)? = nil) {
-        let (stream, continuation) = AsyncStream.makeStream(of: AVAudioPCMBuffer.self)
-        input = continuation
-        task = Task { try await Self.run(stream, terms: terms, speech: speech, onPartial: onPartial) }
-    }
-
-    func feed(_ buffer: AVAudioPCMBuffer) { input.yield(buffer) }
-
-    func finish() async throws -> Heard {
-        input.finish()
-        return try await task.value
-    }
-
-    static func installed() async -> InstalledSpeech {
-        let found = (try? await Recognizer.installed()) ?? []
-        return InstalledSpeech(english: found.contains { $0.language == \Heard.english },
-                               mandarin: found.contains { $0.language == \Heard.chinese })
-    }
-
-    private static func run(_ audio: AsyncStream<AVAudioPCMBuffer>, terms: [String], speech: SpeechChoice,
-                            onPartial: (@Sendable (String) -> Void)?) async throws -> Heard {
-        let recognizers = try await Recognizer.installed(speech)
-        let modules = recognizers.map(\.module)
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
-            throw AppError(L("The recognizer offered no usable audio format"))
-        }
-        let context = AnalysisContext()
-        let vocabulary = terms + commonTerms.filter { !terms.contains($0) }
-        context.contextualStrings[.general] = vocabulary
-        let analyzer = SpeechAnalyzer(
-            modules: modules, options: .init(priority: .userInitiated, modelRetention: .processLifetime))
-        try await analyzer.setContext(context)
-
-        let soFar = OSAllocatedUnfairLock(initialState: Heard(vocabulary: vocabulary))
-        let collectors = recognizers.map { recognizer in
-            Task {
-                try await recognizer.listen { candidate in
-                    let heard = soFar.withLock { state in
-                        state[keyPath: recognizer.language] = candidate
-                        return state
-                    }
-                    onPartial?(heard.text)
-                }
-            }
-        }
-        let (inputs, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
-        do {
-            try await analyzer.start(inputSequence: inputs)
-            var converter: Converter?
-            for await buffer in audio {
-                if converter == nil { converter = try Converter(from: buffer.format, to: format) }
-                if let out = try converter?.convert(buffer) { continuation.yield(AnalyzerInput(buffer: out)) }
-            }
-            if let tail = try converter?.convert(nil) { continuation.yield(AnalyzerInput(buffer: tail)) }
-            continuation.finish()
-            try await analyzer.finalizeAndFinishThroughEndOfInput()
-        } catch {
-            continuation.finish()
-            collectors.forEach { $0.cancel() }
-            await analyzer.cancelAndFinishNow()
-            throw error
-        }
-        var heard = Heard(vocabulary: vocabulary)
-        for (recognizer, collector) in zip(recognizers, collectors) {
-            heard[keyPath: recognizer.language] = try await collector.value
-        }
-        return heard
-    }
-}
-
-/// 麦克风格式转成识别器要的格式。传 nil 表示结束, 取出重采样器里剩的尾巴。
-private final class Converter {
-    private let converter: AVAudioConverter
-
-    init(from: AVAudioFormat, to: AVAudioFormat) throws {
-        guard let made = AVAudioConverter(from: from, to: to) else {
-            throw AppError(L("Cannot convert audio from \(from.description) to \(to.description)"))
-        }
-        converter = made
-    }
-
-    func convert(_ buffer: AVAudioPCMBuffer?) throws -> AVAudioPCMBuffer? {
-        let ratio = converter.outputFormat.sampleRate / converter.inputFormat.sampleRate
-        let capacity = AVAudioFrameCount(Double(buffer?.frameLength ?? 0) * ratio) + 4096
-        guard let out = AVAudioPCMBuffer(pcmFormat: converter.outputFormat, frameCapacity: capacity) else {
-            throw AppError(L("Cannot allocate an audio buffer"))
-        }
-        var pending = buffer
-        var failure: NSError?
-        converter.convert(to: out, error: &failure) { _, status in
-            if let next = pending {
-                pending = nil
-                status.pointee = .haveData
-                return next
-            }
-            status.pointee = buffer == nil ? .endOfStream : .noDataNow
-            return nil
-        }
-        if let failure { throw failure }
-        return out.frameLength > 0 ? out : nil
-    }
 }
 
 // MARK: - 麦克风
@@ -431,7 +149,7 @@ private let languageRule = """
 
 ## 另一种识别
 
-有的消息最后一行以「\(hintMark)」开头，是另一个识别器听同一段话的结果。第一段是中文识别器听的时，最后一行是英文识别器听的(可能有两种结果，用 | 隔开)，反过来也一样。两边各有听错，尤其是夹在中文里的英文词：对照着猜出原来说的是什么，以第一段为主。只输出校对后的那一段话，不要把最后一行也输出来。
+有的消息最后一行以「\(hintMark)」开头，是另一个识别器听同一段话的结果。第一段是中文识别器听的时，最后一行是英文识别器听的，反过来也一样。两边各有听错，尤其是夹在中文里的英文词：对照着猜出原来说的是什么，以第一段为主。只输出校对后的那一段话，不要把最后一行也输出来。
 
 """
 /// 两个标题跟着第一次启动时的界面语言, 在词表和校对规定里必须是同一个写法。
@@ -881,7 +599,6 @@ struct Surroundings {
     var pasteboard = NSPasteboard.general
     var cursorPermitted: () -> Bool = { Cursor.permitted }
     var paste: () -> Void = { Cursor.paste() }
-    var installedSpeech: () async -> InstalledSpeech = { await Recognition.installed() }
     var ding: () -> Void = { NSSound.beep() }
     var log: (String) -> Void = { _ in }
 }
@@ -926,7 +643,7 @@ final class Controller {
         let terms = (try? glossaryTerms(folder.glossary)) ?? []
         presses += 1
         let mine = presses
-        let recognition = Recognition(terms: terms, speech: settings.speech) { [weak self] text in
+        let recognition = Recognition(terms: terms) { [weak self] text in
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 // 上一句迟到的半截字不能显示到这一句上
                 if let self, self.listening != nil, self.presses == mine { self.badge.show(L("Listening"), live: text, for: nil) }
@@ -1083,8 +800,6 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
                                 settings: Settings(store: .standard), world: Surroundings())
         try? controller.history.adopt(folder.oldHistory)
         NSApp.mainMenu = editingMenu()
-        // 没有权限就打不出字, 启动时由系统弹框说清楚, 不等人发现要自己粘贴
-        if controller.settings.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
         controller.onListening = { [weak self] in self?.setIcon(listening: $0) }
         setIcon(listening: false)
         let menu = NSMenu()
@@ -1096,11 +811,15 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         } catch {
             controller.say(describe(error), for: 10)
         }
-        Task {   // 先认一小段静音, 把模型读进内存, 模型没装也在这时就说
-            do { try await warmUpRecognizer() } catch { controller.say(describe(error), for: 10) }
-            controller.settings.installed = await controller.world.installedSpeech()
-            // 缺语言只提醒一次: 打开设置页, 那里写着缺什么、后果和去哪里装
-            if controller.settings.shouldRemindAboutSpeech() { openSettings() }
+        _ = SpeechModel.shared   // 人在点权限的时候就开始读模型
+        Task {
+            // 要人点的权限启动时就一个接一个问完, 不等按住键才问, 免得第一句白说
+            if AVCaptureDevice.authorizationStatus(for: .audio) == .notDetermined { _ = await AVCaptureDevice.requestAccess(for: .audio) }
+            if controller.settings.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
+            // 读不出来就退回系统听写, 设置页会写明
+            do { _ = try await SpeechModel.shared.value } catch { controller.settings.modelFailure = describe(error) }
+            do { try await warmUpRecognizer() } catch { return controller.say(describe(error), for: 10) }
+            if controller.settings.isFirstLaunch() { controller.say(L("Ready. Hold Control+Option+Space and speak."), for: 10) }
         }
     }
 
@@ -1193,8 +912,8 @@ final class FileSource: AudioSource {
 
 /// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [-AppleLanguages '(zh-Hans)'] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
-///       | kill | reload | menu | typing:on/off | ax:on/off | speech:automatic/english/mandarin | sleep:秒
-///       | edit:改成什么(改最近一条) | clear | models:english/mandarin/none(假装只装了这些)
+///       | kill | reload | menu | typing:on/off | ax:on/off | sleep:秒
+///       | edit:改成什么(改最近一条) | clear
 ///       | history | oldest | settings | session(这四个打开主窗口, 给了 --shots 就截图)
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
 @MainActor
@@ -1231,8 +950,6 @@ func runTest(_ arguments: [String]) async throws {
     world.pasteboard = NSPasteboard(name: .init("local-agent-ime-test-\(getpid())"))
     world.cursorPermitted = { permitted }
     world.paste = { log("press Command+V: \(controller.world.pasteboard.string(forType: .string) ?? "")") }
-    var pretended: InstalledSpeech?
-    world.installedSpeech = { if let pretended { pretended } else { await Recognition.installed() } }
     world.ding = { log("ding") }
     world.log = { text in
         log(text)
@@ -1257,6 +974,10 @@ func runTest(_ arguments: [String]) async throws {
             try await Task.sleep(for: .milliseconds(20))
         }
     }
+    do { _ = try await SpeechModel.shared.value } catch {
+        log("model did not load: \(describe(error))")
+        controller.settings.modelFailure = describe(error)
+    }
     try await warmUpRecognizer()
     try await until("polishing session ready") { controller.polisher.pid != nil }
     log("ready, polishing process \(controller.polisher.pid!), accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess()), microphone \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
@@ -1273,14 +994,11 @@ func runTest(_ arguments: [String]) async throws {
             let menu = NSMenu()
             buildMenu(menu, needsPermission: controller.settings.typeAtCursor && !permitted, pid: controller.polisher.pid, target: nil)
             for item in menu.items { log(item.isSeparatorItem ? "----" : item.title) }
-        case "speech": controller.settings.speech = SpeechChoice(rawValue: value)!
         case "edit":
             try controller.edit(controller.history.all.last!.id, to: value)
             try await until("the edit to settle") { controller.unfinished == 0 }
         case "clear": controller.clearHistory()
-        case "models": pretended = InstalledSpeech(english: value == "english", mandarin: value == "mandarin")
         case "history", "oldest", "settings", "session":
-            controller.settings.installed = await controller.world.installedSpeech()
             window.show(parts[0] == "settings" ? .settings : parts[0] == "session" ? .session : .history)
             try await Task.sleep(for: .milliseconds(600))
             if parts[0] == "oldest" {
@@ -1385,10 +1103,6 @@ func runCLI(_ args: [String]) async throws {
     print(result.text.isEmpty ? L("Heard no speech") : result.text)
     let number = { (value: Double, digits: Int) in String(format: "%.\(digits)f", value) }
     print(L("Recorded \(number(seconds, 1)) s, peak level \(number(Double(peak), 3)), text ready \(number(took / .seconds(1), 2)) s after the end"))
-    for (name, heard) in [(L("English"), result.english), (L("Mandarin"), result.chinese)] {
-        print("\(name) \(number(heard.confidence, 2)): \(heard.text)")
-    }
-    if !result.englishTerms.text.isEmpty { print("\(L("English")) 2 \(number(result.englishTerms.confidence, 2)): \(result.englishTerms.text)") }
     if !terms.isEmpty {
         let plain = Recognition(terms: [])
         buffers.forEach(plain.feed)

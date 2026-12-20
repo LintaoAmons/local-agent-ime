@@ -3,7 +3,10 @@
 /* Badge, top right of the screen */
 "Starting a new session" = "Starting a new session";
 "New session ready" = "New session ready";
-"The %@ speech model is not installed. Choose Automatic in Settings." = "The %@ speech model is not installed. Choose Automatic in Settings.";
+"Ready. Hold Control+Option+Space and speak." = "Ready. Hold Control+Option+Space and speak.";
+"The speech model did not load. Please download the app again." = "The speech model did not load. Please download the app again.";
+"%@ is missing" = "%@ is missing";
+"The speech model could not be read" = "The speech model could not be read";
 "Listening" = "Listening";
 "Transcribing" = "Transcribing";
 "Heard no speech" = "Heard no speech";
@@ -21,7 +24,6 @@
 "No microphone permission. Allow it, then hold the keys again." = "No microphone permission. Allow it, then hold the keys again.";
 "Cannot open the microphone: %@" = "Cannot open the microphone: %@";
 "No microphone available" = "No microphone available";
-"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation.";
 "Cannot register Control+Option+Space (%@). Another app may be using it." = "Cannot register Control+Option+Space (%@). Another app may be using it.";
 "Could not change Start at Login: %@" = "Could not change Start at Login: %@";
 "The recognizer offered no usable audio format" = "The recognizer offered no usable audio format";
@@ -30,12 +32,6 @@
 "Cannot find the claude command" = "Cannot find the claude command";
 
 /* Main window */
-"Installed" = "Installed";
-"Not installed" = "Not installed";
-"English is not installed, so English will be misheard." = "English is not installed, so English will be misheard.";
-"Mandarin is not installed, so Chinese will be misheard." = "Mandarin is not installed, so Chinese will be misheard.";
-"In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded." = "In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded.";
-"Open Keyboard Settings…" = "Open Keyboard Settings…";
 "Claude Session" = "Claude Session";
 "Start a New Session" = "Start a New Session";
 "You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept." = "You can watch here but not type, so nothing you do can break it. If it gets stuck, start a new session. The glossary and history are kept.";
@@ -70,8 +66,10 @@
 "Accessibility permission is missing, so text is only copied." = "Accessibility permission is missing, so text is only copied.";
 "Allow…" = "Allow…";
 "Speech" = "Speech";
-"Automatic" = "Automatic";
-"Automatic handles English, Mandarin and both mixed." = "Automatic handles English, Mandarin and both mixed.";
+"Built-in model" = "Built-in model";
+"System dictation" = "System dictation";
+"Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install." = "Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install.";
+"The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)" = "The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (%@)";
 "Clear History…" = "Clear History…";
 "Kept on this Mac in %@" = "Kept on this Mac in %@";
 "Delete all history? This cannot be undone. The glossary is kept." = "Delete all history? This cannot be undone. The glossary is kept.";
@@ -97,8 +95,6 @@
 "Open Glossary" = "Open Glossary";
 "Reload Glossary" = "Reload Glossary";
 "Start at Login" = "Start at Login";
-"English" = "English";
-"Mandarin" = "Mandarin";
 "Quit" = "Quit";
 
 /* glossary.txt headings, written once on first launch */

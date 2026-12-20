@@ -4,43 +4,25 @@ import Combine
 import ServiceManagement
 import SwiftUI
 
-/// 识别哪种语言。自动是两个识别器一起听。
-enum SpeechChoice: String, CaseIterable {
-    case automatic, english, mandarin
-    var name: String {
-        switch self {
-        case .automatic: L("Automatic")
-        case .english: L("English")
-        case .mandarin: L("Mandarin")
-        }
-    }
-}
-
 /// 人能改的设置, 以及设置页要显示的系统状态。store 为 nil 时不存盘(自动化验证用)。
 @MainActor
 final class Settings: ObservableObject {
     @Published var typeAtCursor: Bool { didSet { store?.set(typeAtCursor, forKey: "typeAtCursor") } }
-    @Published var speech: SpeechChoice { didSet { store?.set(speech.rawValue, forKey: "speech") } }
     @Published var permitted = true
     @Published var startsAtLogin = false
-    @Published var installed = InstalledSpeech()
+    /// 自带的模型没读出来的原因, 这时用的是系统听写。
+    @Published var modelFailure: String?
     private let store: UserDefaults?
 
     init(store: UserDefaults?) {
         self.store = store
         typeAtCursor = store?.object(forKey: "typeAtCursor") as? Bool ?? true   // 默认打到光标处, 人关掉过就听人的
-        speech = store?.string(forKey: "speech").flatMap(SpeechChoice.init) ?? .automatic
     }
 
-    /// 选定只用一种语言的人, 不提醒另一种。
-    var lacksEnglish: Bool { !installed.english && speech != .mandarin }
-    var lacksMandarin: Bool { !installed.mandarin && speech != .english }
-
-    /// 缺的情况变了才再提醒。
-    func shouldRemindAboutSpeech() -> Bool {
-        let lacking = (lacksEnglish ? "english " : "") + (lacksMandarin ? "mandarin" : "")
-        defer { store?.set(lacking, forKey: "remindedSpeech") }
-        return !lacking.isEmpty && store?.string(forKey: "remindedSpeech") != lacking
+    /// 只有第一次问时为真。
+    func isFirstLaunch() -> Bool {
+        defer { store?.set(true, forKey: "launched") }
+        return store?.bool(forKey: "launched") != true
     }
 }
 
@@ -207,12 +189,6 @@ private struct Row: View {
 
 // MARK: - Settings
 
-/// 落在「系统设置, 键盘」。听写在那一页的最下面; 带了 Dictation 锚点, 但 macOS 27.2 上不会自己滚过去。
-@MainActor
-func openDictationSettings() {
-    NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Keyboard-Settings.extension?Dictation")!)
-}
-
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
     let controller: Controller
@@ -235,22 +211,15 @@ private struct SettingsView: View {
                 }
             }
             Section {
-                Picker(L("Speech"), selection: $settings.speech) {
-                    ForEach(SpeechChoice.allCases, id: \.self) { Text($0.name).tag($0) }
+                LabeledContent(L("Speech")) {
+                    Text(settings.modelFailure == nil ? L("Built-in model") : L("System dictation"))
                 }
-                Text(L("Automatic handles English, Mandarin and both mixed."))
-                    .font(.caption).foregroundStyle(.secondary)
-                model(L("English"), settings.installed.english,
-                      lacking: settings.lacksEnglish ? L("English is not installed, so English will be misheard.") : nil)
-                model(L("Mandarin"), settings.installed.mandarin,
-                      lacking: settings.lacksMandarin ? L("Mandarin is not installed, so Chinese will be misheard.") : nil)
-                if settings.lacksEnglish || settings.lacksMandarin {
-                    HStack {
-                        Text(L("In Keyboard settings, scroll down to Dictation, turn it on, and add the language next to Languages. This page updates once it has downloaded."))
-                            .font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Button(L("Open Keyboard Settings…")) { openDictationSettings() }
-                    }
+                if let failure = settings.modelFailure {
+                    Text(L("The built-in model did not load, so the dictation built into macOS is used and mixed speech is misheard more often. Please download the app again. (\(failure))"))
+                        .foregroundStyle(.red)
+                } else {
+                    Text(L("Understands English, Mandarin and both mixed. Runs on this Mac, nothing to install."))
+                        .font(.caption).foregroundStyle(.secondary)
                 }
             }
             Section {
@@ -272,16 +241,7 @@ private struct SettingsView: View {
         .onReceive(tick) { _ in refresh() }   // 人在系统设置里勾上权限, 这里一秒内跟上
     }
 
-    @ViewBuilder private func model(_ name: String, _ installed: Bool, lacking: String?) -> some View {
-        LabeledContent(name) { Text(installed ? L("Installed") : L("Not installed")).foregroundStyle(lacking == nil ? Color.secondary : .red) }
-        if let lacking { Text(lacking).foregroundStyle(.red) }
-    }
-
     private func refresh() {
-        Task {
-            let installed = await controller.world.installedSpeech()
-            if settings.installed != installed { settings.installed = installed }
-        }
         let permitted = controller.world.cursorPermitted(), login = SMAppService.mainApp.status == .enabled
         if settings.permitted != permitted { settings.permitted = permitted }
         if settings.startsAtLogin != login { settings.startsAtLogin = login }
