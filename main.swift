@@ -1,9 +1,10 @@
 // Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
-// 设计: 系统自带的本机识别出字, 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
+// 设计: 系统自带的本机识别出字(中文英文各一个识别器同时听), 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
 // 全部源码在这一个文件里, 用 build.sh 直接 swiftc 编译, 不引第三方库。
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
+import os
 import ServiceManagement
 import Speech
 
@@ -45,11 +46,114 @@ func glossaryTerms(_ url: URL) throws -> [String] {
 
 // MARK: - 识别
 
+/// 一个识别器到目前为止听到的整段话和它的把握(0 到 1, 按字数平均)。
+struct Candidate: Sendable {
+    var text = "", confidence = 0.0
+
+    init() {}
+    init(_ heard: AttributedString) {
+        text = String(heard.characters).trimmingCharacters(in: .whitespacesAndNewlines)
+        var sum = 0.0, count = 0.0
+        for run in heard.runs {
+            guard let confidence = run.transcriptionConfidence else { continue }
+            let length = Double(heard[run.range].characters.count)
+            sum += confidence * length
+            count += length
+        }
+        confidence = count > 0 ? sum / count : 0
+    }
+}
+
+/// 两个识别器听同一段声音, 谁有把握用谁, 所以不用人切换语言。
+struct Heard: Sendable {
+    var chinese = Candidate(), english = Candidate()
+
+    /// 合成人声实测: 整句英文时英文高出 0.4 以上, 中英夹杂时两边都在 0.2 到 0.65, 相差不到 0.1。
+    /// 夹杂的话归中文, 因为中文识别器认得英文词, 反过来不行。
+    private var isEnglish: Bool {
+        !english.text.isEmpty && (chinese.text.isEmpty || english.confidence > chinese.confidence + 0.15)
+    }
+    var best: Candidate { isEnglish ? english : chinese }
+    var text: String { best.text }
+    /// 没把握时(多半是夹杂), 另一个识别器听到的也给润色会话参考: 各自听错的地方往往不同。
+    var hint: String? {
+        let other = isEnglish ? chinese : english
+        return best.confidence < 0.8 && !other.text.isEmpty ? other.text : nil
+    }
+}
+
+/// 一种语言的识别器。listen 每有新结果就报一次到目前为止的整段话, 结束时返回最后的。
+private struct Recognizer {
+    typealias Report = @Sendable (Candidate) -> Void
+    let language: WritableKeyPath<Heard, Candidate> & Sendable
+    let module: any SpeechModule
+    let listen: @Sendable (@escaping Report) async throws -> Candidate
+
+    init(_ language: WritableKeyPath<Heard, Candidate> & Sendable, _ transcriber: DictationTranscriber) {
+        (self.language, module) = (language, transcriber)
+        listen = { try await Self.collect(transcriber.results, { ($0.text, $0.isFinal) }, $0) }
+    }
+    init(_ language: WritableKeyPath<Heard, Candidate> & Sendable, _ transcriber: SpeechTranscriber) {
+        (self.language, module) = (language, transcriber)
+        listen = { try await Self.collect(transcriber.results, { ($0.text, $0.isFinal) }, $0) }
+    }
+
+    private static func collect<Results: AsyncSequence>(
+        _ results: Results, _ read: (Results.Element) -> (AttributedString, Bool), _ report: Report
+    ) async throws -> Candidate {
+        var heard = AttributedString()
+        for try await result in results {
+            let (piece, isFinal) = read(result)
+            report(Candidate(heard + piece))
+            if isFinal { heard += piece }
+        }
+        return Candidate(heard)
+    }
+
+    /// 只查不下载: 装了哪种语言的模型就用哪种, 一种都没有才报错。
+    /// 英文先用 SpeechTranscriber, 实测比听写模型准; 它不在系统设置里, 没有时退回英文听写模型。
+    static func installed() async throws -> [Recognizer] {
+        func has(_ locale: Locale?, in installed: [Locale]) -> Locale? {
+            locale.flatMap { wanted in installed.contains { $0.identifier(.bcp47) == wanted.identifier(.bcp47) } ? wanted : nil }
+        }
+        func dictation(_ identifier: String) async -> DictationTranscriber? {
+            let locale = await DictationTranscriber.supportedLocale(equivalentTo: Locale(identifier: identifier))
+            return has(locale, in: await DictationTranscriber.installedLocales).map {
+                DictationTranscriber(locale: $0, contentHints: [], transcriptionOptions: [.punctuation],
+                                     reportingOptions: [.volatileResults], attributeOptions: [.transcriptionConfidence])
+            }
+        }
+        var found: [Recognizer] = []
+        if let chinese = await dictation("zh_CN") { found.append(Recognizer(\.chinese, chinese)) }
+        let english = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en_US"))
+        if let locale = has(english, in: await SpeechTranscriber.installedLocales) {
+            found.append(Recognizer(\.english, SpeechTranscriber(
+                locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults],
+                attributeOptions: [.transcriptionConfidence])))
+        } else if let english = await dictation("en_US") {
+            found.append(Recognizer(\.english, english))
+        }
+        guard !found.isEmpty else {
+            throw AppError(L("No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation."))
+        }
+        return found
+    }
+}
+
+/// 给识别器的常见开发用词, 主要帮中文识别器认出夹在中文里的英文。排在词表后面。
+private let commonTerms = [
+    "API", "agent", "backend", "branch", "bug", "build", "button", "cache", "class", "commit", "component", "config",
+    "daemon", "database", "debug", "deploy", "Docker", "endpoint", "error", "frontend", "function", "GitHub", "log",
+    "login page", "main", "merge", "prompt", "pull request", "push", "query", "README", "rebase", "release", "repo",
+    "request", "response", "retry", "review", "run", "schema", "server", "service", "session", "staging", "test",
+    "token", "workspace",
+]
+
 /// 一段话的识别。声音经 AsyncStream 进来, 流本身就是缓冲: 麦克风可以先开,
-/// 识别器晚几百毫秒就绪也不丢开头。流结束后 text() 返回整段文字。
+/// 识别器晚几百毫秒就绪也不丢开头。流结束后 finish() 返回整段话。
 final class Recognition {
     private let input: AsyncStream<AVAudioPCMBuffer>.Continuation
-    private let task: Task<String, Error>
+    private let task: Task<Heard, Error>
 
     /// onPartial 在后台线程被调用, 给的是到目前为止的整段文字(还会变)。
     init(terms: [String], onPartial: (@Sendable (String) -> Void)? = nil) {
@@ -60,44 +164,43 @@ final class Recognition {
 
     func feed(_ buffer: AVAudioPCMBuffer) { input.yield(buffer) }
 
-    func finish() async throws -> String {
+    func finish() async throws -> Heard {
         input.finish()
         return try await task.value
     }
 
-    /// 只查不下载: 中文听写模型没装就报错, 由人去系统设置里装。
-    static func makeTranscriber() async throws -> DictationTranscriber {
-        let wanted = Locale(identifier: "zh_CN")
-        let installed = await DictationTranscriber.installedLocales
-        guard let locale = await DictationTranscriber.supportedLocale(equivalentTo: wanted),
-              installed.contains(where: { $0.identifier(.bcp47) == locale.identifier(.bcp47) })
-        else {
-            let names = installed.map(\.identifier).sorted().joined(separator: ", ")
-            throw AppError(L("The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: \(names)"))
+    /// 装好了哪几种语言, 给菜单显示。
+    static func languages() async -> [String] {
+        let found = (try? await Recognizer.installed()) ?? []
+        return [(\Heard.english, L("English")), (\Heard.chinese, L("Mandarin"))].compactMap { path, name in
+            found.contains { $0.language == path } ? name : nil
         }
-        return DictationTranscriber(locale: locale, preset: .progressiveLongDictation)
     }
 
     private static func run(_ audio: AsyncStream<AVAudioPCMBuffer>, terms: [String],
-                            onPartial: (@Sendable (String) -> Void)?) async throws -> String {
-        let transcriber = try await makeTranscriber()
-        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: [transcriber]) else {
+                            onPartial: (@Sendable (String) -> Void)?) async throws -> Heard {
+        let recognizers = try await Recognizer.installed()
+        let modules = recognizers.map(\.module)
+        guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
             throw AppError(L("The recognizer offered no usable audio format"))
         }
         let context = AnalysisContext()
-        context.contextualStrings[.general] = terms
+        context.contextualStrings[.general] = terms + commonTerms.filter { !terms.contains($0) }
         let analyzer = SpeechAnalyzer(
-            modules: [transcriber], options: .init(priority: .userInitiated, modelRetention: .processLifetime))
+            modules: modules, options: .init(priority: .userInitiated, modelRetention: .processLifetime))
         try await analyzer.setContext(context)
 
-        let collector = Task {
-            var text = ""
-            for try await result in transcriber.results {
-                let piece = String(result.text.characters)
-                if result.isFinal { text += piece }
-                onPartial?(result.isFinal ? text : text + piece)
+        let soFar = OSAllocatedUnfairLock(initialState: Heard())
+        let collectors = recognizers.map { recognizer in
+            Task {
+                try await recognizer.listen { candidate in
+                    let heard = soFar.withLock { state in
+                        state[keyPath: recognizer.language] = candidate
+                        return state
+                    }
+                    onPartial?(heard.text)
+                }
             }
-            return text
         }
         let (inputs, continuation) = AsyncStream.makeStream(of: AnalyzerInput.self)
         do {
@@ -112,11 +215,15 @@ final class Recognition {
             try await analyzer.finalizeAndFinishThroughEndOfInput()
         } catch {
             continuation.finish()
-            collector.cancel()
+            collectors.forEach { $0.cancel() }
             await analyzer.cancelAndFinishNow()
             throw error
         }
-        return try await collector.value.trimmingCharacters(in: .whitespacesAndNewlines)
+        var heard = Heard()
+        for (recognizer, collector) in zip(recognizers, collectors) {
+            heard[keyPath: recognizer.language] = try await collector.value
+        }
+        return heard
     }
 }
 
@@ -230,6 +337,7 @@ struct DataFolder {
     }
 }
 
+private let hintMark = "[另一种识别]"
 /// 放在代码里而不是 CLAUDE.md 里: 早先建好的 CLAUDE.md 不会被改写, 也得守这一条。
 private let languageRule = """
 
@@ -237,6 +345,10 @@ private let languageRule = """
 ## 输出语言
 
 校对后的文字用原话的语言：原话是英文就输出英文，是中文就输出中文，中英夹杂就照样夹杂。不翻译，也不因为这份规定是中文写的就改用中文。
+
+## 另一种识别
+
+有的消息最后一行以「\(hintMark)」开头，是另一个识别器听同一段话的结果。第一段是中文识别器听的时，最后一行是英文识别器听的，反过来也一样。两边各有听错，尤其是夹在中文里的英文词：对照着猜出原来说的是什么，以第一段为主。只输出校对后的那一段话，不要把最后一行也输出来。
 
 """
 /// 两个标题跟着第一次启动时的界面语言, 在词表和校对规定里必须是同一个写法。
@@ -673,6 +785,13 @@ struct Surroundings {
 private func describe(_ error: Error) -> String { (error as? AppError)?.description ?? error.localizedDescription }
 private let savedMark = "已记下"
 
+/// 是在纠正词表就给出要发给会话的话。校对规定里只认「纠正」, 所以英文说法在这里换成它, 早先建好的 CLAUDE.md 也管用。
+private func correction(in raw: String) -> String? {
+    if raw.hasPrefix("纠正") { return raw }
+    guard let word = raw.range(of: #"^correction\b"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+    return "纠正" + raw[word.upperBound...]
+}
+
 @MainActor
 final class Controller {
     private final class Utterance {
@@ -729,19 +848,20 @@ final class Controller {
             try? await Task.sleep(for: .milliseconds(120))
             utterance.source.stop()
             do {
-                let raw = try await utterance.recognition.finish()
-                raw.isEmpty ? settle(L("Heard no speech")) : submit(raw)
+                let heard = try await utterance.recognition.finish()
+                heard.text.isEmpty ? settle(L("Heard no speech")) : submit(heard.text, hint: heard.hint)
             } catch {
                 settle(L("Recognition failed: \(describe(error))"), for: 5)
             }
         }
     }
 
-    /// 出字之后的一切。「纠正」开头的是在改词表: 不进剪贴板, 不打字, 只显示会话的回话。
-    func submit(_ raw: String) {
-        if raw.hasPrefix("纠正") {
+    /// 出字之后的一切。「纠正」或 correction 开头的是在改词表: 不进剪贴板, 不打字, 只显示会话的回话。
+    /// hint 是另一个识别器听到的, 只给润色会话看。
+    func submit(_ raw: String, hint: String? = nil) {
+        if let correction = correction(in: raw) {
             say(L("Updating the glossary"), for: nil)
-            polisher.polish(raw, accept: { $0.contains(savedMark) }) { [self] reply in
+            polisher.polish(correction, accept: { $0.contains(savedMark) }) { [self] reply in
                 // 「已记下」是和会话约定的记号, 显示时换成界面语言的说法, 只留后面的词条
                 let saved = reply.map { text in
                     let entry = text[text.range(of: savedMark)!.upperBound...]
@@ -756,7 +876,7 @@ final class Controller {
         let mine = latest
         copy(raw)
         say(L("Raw text copied, polishing"), for: nil)
-        polisher.polish(raw) { [self] polished in
+        polisher.polish(raw + (hint.map { "\n\n\(hintMark) \($0)" } ?? "")) { [self] polished in
             folder.record(raw: raw, reply: polished ?? L("(failed)"))
             guard let polished else { return settle(L("Polishing failed. The raw text is in the clipboard."), for: 3) }
             let permitted = typeAtCursor && world.cursorPermitted()   // 每次现查, 权限随时会来会走
@@ -799,6 +919,7 @@ final class Controller {
 final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var controller: Controller!
+    private var languages: [String] = []
     private static let typeKey = "typeAtCursor"
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -823,6 +944,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         Task {   // 先认一小段静音, 把模型读进内存, 模型没装也在这时就说
             do { try await warmUpRecognizer() } catch { controller.say(describe(error), for: 10) }
+            languages = await Recognition.languages()
         }
     }
 
@@ -834,7 +956,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func menuNeedsUpdate(_ menu: NSMenu) {
         buildMenu(menu, typing: controller.typeAtCursor, permitted: Cursor.permitted,
-                  startsAtLogin: SMAppService.mainApp.status == .enabled, pid: controller.polisher.pid, target: self)
+                  startsAtLogin: SMAppService.mainApp.status == .enabled, languages: languages, pid: controller.polisher.pid, target: self)
     }
 
     @objc func toggleTyping() {
@@ -867,7 +989,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
 }
 
 @MainActor
-private func buildMenu(_ menu: NSMenu, typing: Bool, permitted: Bool, startsAtLogin: Bool, pid: pid_t?, target: MenuBarApp?) {
+private func buildMenu(_ menu: NSMenu, typing: Bool, permitted: Bool, startsAtLogin: Bool, languages: [String], pid: pid_t?, target: MenuBarApp?) {
     menu.removeAllItems()
     func add(_ title: String, _ action: Selector?, on: Bool = false) {
         let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
@@ -881,6 +1003,7 @@ private func buildMenu(_ menu: NSMenu, typing: Bool, permitted: Bool, startsAtLo
     add(L("Reload Glossary"), #selector(MenuBarApp.reloadGlossary))
     menu.addItem(.separator())
     add(L("Start at Login"), #selector(MenuBarApp.toggleLogin), on: startsAtLogin)
+    add(languages.isEmpty ? L("No speech model") : L("Recognizes \(languages.joined(separator: ", "))"), nil)
     add(pid.map { L("Polishing session, process \(String($0))") } ?? L("Polishing session not running"), nil)
     add(L("Quit"), #selector(NSApplication.terminate))
 }
@@ -991,7 +1114,7 @@ func runTest(_ arguments: [String]) async throws {
         case "menu":
             let menu = NSMenu()
             buildMenu(menu, typing: controller.typeAtCursor, permitted: permitted, startsAtLogin: false,
-                      pid: controller.polisher.pid, target: nil)
+                      languages: await Recognition.languages(), pid: controller.polisher.pid, target: nil)
             for item in menu.items { log(item.isSeparatorItem ? "----" : (item.state == .on ? "[x] " : "     ") + item.title) }
         case "sleep": try await Task.sleep(for: .seconds(Double(value) ?? 1))
         case "during": during = value
@@ -1041,8 +1164,6 @@ func runCLI(_ args: [String]) async throws {
         args.firstIndex(of: name).flatMap { $0 + 1 < args.count ? args[$0 + 1] : nil }
     }
     let terms = try value("--glossary").map { try glossaryTerms(URL(fileURLWithPath: $0)) } ?? []
-    _ = try await Recognition.makeTranscriber()
-
     var heard: [AVAudioPCMBuffer] = []
     let lock = NSLock()
     let recognition = Recognition(terms: terms)
@@ -1069,7 +1190,7 @@ func runCLI(_ args: [String]) async throws {
 
     let clock = ContinuousClock()
     let released = clock.now
-    let text = try await recognition.finish()
+    let result = try await recognition.finish()
     let took = released.duration(to: clock.now)
     let buffers = lock.withLock { heard }
     let seconds = buffers.reduce(0.0) { $0 + Double($1.frameLength) / $1.format.sampleRate }
@@ -1079,13 +1200,16 @@ func runCLI(_ args: [String]) async throws {
     }
 
     print(terms.isEmpty ? L("Recognized:") : L("Recognized with \(String(terms.count)) glossary terms:"))
-    print(text.isEmpty ? L("Heard no speech") : text)
+    print(result.text.isEmpty ? L("Heard no speech") : result.text)
     let number = { (value: Double, digits: Int) in String(format: "%.\(digits)f", value) }
     print(L("Recorded \(number(seconds, 1)) s, peak level \(number(Double(peak), 3)), text ready \(number(took / .seconds(1), 2)) s after the end"))
+    for (name, heard) in [(L("English"), result.english), (L("Mandarin"), result.chinese)] {
+        print("\(name) \(number(heard.confidence, 2)): \(heard.text)")
+    }
     if !terms.isEmpty {
         let plain = Recognition(terms: [])
         buffers.forEach(plain.feed)
-        let text = try await plain.finish()
+        let text = try await plain.finish().text
         print(L("Same audio without the glossary:"))
         print(text.isEmpty ? L("Heard no speech") : text)
     }

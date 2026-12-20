@@ -1,0 +1,59 @@
+/* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
+
+/* Badge, top right of the screen */
+"Listening" = "聆聽中";
+"Transcribing" = "正在轉成文字";
+"Heard no speech" = "沒有聽到說話";
+"Recognition failed: %@" = "辨識失敗：%@";
+"Raw text copied, polishing" = "原話已拷貝，潤飾中";
+"Polished text copied" = "潤飾稿已拷貝";
+"Pasted at the cursor" = "已貼到游標處";
+"No Accessibility permission. Copied instead." = "沒有輔助使用權限，已改為拷貝";
+"Polishing failed. The raw text is in the clipboard." = "潤飾沒有成功，剪貼板裡是原話";
+"Updating the glossary" = "正在更新詞彙表";
+"Saved: %@" = "已記下：%@";
+"Not saved. Please say it again." = "沒有記下，請再說一次";
+"Reloading the glossary" = "正在重新載入詞彙表";
+"Glossary reloaded" = "詞彙表已重新載入";
+"No microphone permission. Allow it, then hold the keys again." = "沒有麥克風權限，允許之後再按住一次";
+"Cannot open the microphone: %@" = "無法開啟麥克風：%@";
+"No microphone available" = "沒有可用的麥克風";
+"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "沒有安裝語音模型。請到「系統設定 > 鍵盤 > 聽寫」加入英文或普通話。";
+"Cannot register Control+Option+Space (%@). Another app may be using it." = "無法註冊 Control+Option+空白鍵(%@)，可能被其他程式佔用";
+"Could not change Start at Login: %@" = "無法更改登入時自動啟動：%@";
+"The recognizer offered no usable audio format" = "辨識器沒有提供可用的聲音格式";
+"Cannot convert audio from %@ to %@" = "無法轉換聲音格式：%@ 到 %@";
+"Cannot allocate an audio buffer" = "無法配置聲音緩衝區";
+"Cannot find the claude command" = "找不到 claude 指令";
+
+/* Menu */
+"Paste at Cursor" = "直接貼到游標處";
+"No permission, copying only. Click to ask again." = "沒有權限，目前只會拷貝。按這裡重新要求";
+"Open Glossary" = "開啟詞彙表";
+"Reload Glossary" = "重新載入詞彙表";
+"Start at Login" = "登入時自動啟動";
+"Recognizes %@" = "可辨識 %@";
+"No speech model" = "沒有語音模型";
+"English" = "英文";
+"Mandarin" = "普通話";
+"Polishing session, process %@" = "潤飾工作階段，程序 %@";
+"Polishing session not running" = "潤飾工作階段未執行";
+"Quit" = "結束";
+
+/* glossary.txt headings, written once on first launch */
+"Confirmed" = "已確認";
+"Learned, to be confirmed" = "學到的，待確認";
+
+/* history.txt */
+"Raw:" = "原話：";
+"Polished:" = "潤飾：";
+"(failed)" = "(沒有成功)";
+
+/* Command line, --cli */
+"No microphone permission. Allow your terminal in System Settings > Privacy & Security > Microphone." = "沒有麥克風權限。請到「系統設定 > 隱私權與安全性 > 麥克風」允許你使用的終端機。";
+"Listening. Press Return when you are done." = "聆聽中。說完請按 Return。";
+"Recognized:" = "辨識結果：";
+"Recognized with %@ glossary terms:" = "辨識結果(使用 %@ 個詞彙)：";
+"Recorded %@ s, peak level %@, text ready %@ s after the end" = "錄音 %@ 秒，最大音量 %@，結束後 %@ 秒出現文字";
+"Same audio without the glossary:" = "同一段聲音不使用詞彙表：";
+"Failed: %@" = "失敗：%@";

@@ -4,26 +4,29 @@ Push-to-talk dictation for the macOS menu bar. Hold Control+Option+Space, speak,
 
 Despite the name, it is not an input method registered with macOS. It is a menu bar app, so it does not appear under System Settings > Keyboard > Input Sources.
 
-It is made for dictating Chinese mixed with English technical terms. Recognition uses the Mandarin (zh_CN) model, so speech that is entirely in English is recognized poorly for now.
+Speak English, Mandarin, or Mandarin with English terms mixed in. There is nothing to switch: both recognizers listen at the same time and the more confident one is used.
 
 [中文说明](#中文说明)
 
 ## How it works
 
 - Speech is recognized on your Mac by the system's own dictation model. Audio stays in memory and is never written to disk.
+- An English and a Mandarin recognizer hear the same audio. When neither is sure, which is typical of mixed speech, what both of them heard goes to the polishing step.
 - The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If that fails or takes over 15 seconds, the raw text stays in the clipboard.
 - Optionally, the polished text is also pasted at the cursor. It never presses Return.
-- A plain-text glossary helps with your own terms. Say "纠正，X 是 Y" ("correction, X is Y", in Chinese whatever the interface language) to add one by voice.
+- A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.
 
 ## Languages
 
-The interface is in English (the default) and Simplified Chinese. It follows the first language in System Settings > General > Language & Region, and falls back to English.
+Speech: English and Mandarin. Mandarin is written in Simplified Chinese.
+
+The interface is in English (the default), Simplified Chinese and Traditional Chinese. It follows the first language in System Settings > General > Language & Region, and falls back to English.
 
 The interface language does not affect your text: polishing keeps the language you spoke and does not translate.
 
 To add a language, add files only, no code:
 
-1. Copy `Languages/en.lproj` to `Languages/<code>.lproj`, for example `fr.lproj` or `zh-Hant.lproj`.
+1. Copy `Languages/en.lproj` to `Languages/<code>.lproj`, for example `fr.lproj`.
 2. In both files, translate the text to the right of each `=`. Leave the left side and every `%@` as they are. Anything you leave out of `Localizable.strings` shows in English.
 3. Build and look at it, without changing your system language:
 
@@ -35,12 +38,12 @@ To add a language, add files only, no code:
 ## Requirements
 
 - A Mac with Apple silicon, macOS 26 or later
-- The Chinese dictation model: System Settings > Keyboard > Dictation, add Mandarin (China mainland)
+- The dictation models for the languages you speak: System Settings > Keyboard > Dictation, add English (US) and Mandarin (China mainland). The app never downloads a model. Its menu shows which languages it can recognize.
 - For polishing: [Claude Code](https://code.claude.com), installed and logged in. No separate API key is needed. Without it you should still get the raw text (not tested).
 
 ## Install
 
-1. Download the zip from Releases, unzip it, and move the app to Applications before opening it.
+1. Download the zip from Releases and double-click it to unzip. Do not use the `unzip` command, which breaks the app's signature. Then move the app to Applications before opening it.
 2. Open it. The app is signed with a Developer ID and notarized by Apple, so macOS only asks you to confirm that it was downloaded from the internet.
 3. A microphone icon appears in the menu bar. There is no window or Dock icon.
 
@@ -84,11 +87,11 @@ The recognized text and your glossary are sent to the service your Claude Code i
 
 Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系统的输入法列表里。按住 Control+Option+空格说话，松开后原话进剪贴板，一两秒后换成润色稿。识别用系统自带的本机听写，润色用一个常驻的 Claude Code 会话(Sonnet)。声音只在内存里，不存盘；识别出的文字会发给 Claude Code 登录的那个服务。
 
-**语言**：界面有英文(默认)和简体中文，跟随系统设置里排第一的语言，不是简体中文就显示英文。润色稿跟着你说的语言走，不翻译。识别用的是普通话模型，整句说英文目前认不准。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
+**语言**：说英文、普通话或中英夹杂都可以，不用切换：两个识别器同时听，用更有把握的那个，都没把握时两边听到的都交给润色。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
-**要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上中文(普通话)；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
+**要求**：Apple 芯片，macOS 26 以上；「系统设置，键盘，听写」里加上你要说的语言，英文(美国)和中文(普通话)，应用不会自己下载，菜单里会显示能识别哪些；润色要装好并登录 Claude Code，不需要另外的 API 密钥。
 
-**安装**：从 Releases 下载 zip 解开，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。
+**安装**：从 Releases 下载 zip，双击解开(别用命令行 unzip，会弄坏签名)，先把应用移到「应用程序」再打开。应用有开发者签名，经过 Apple 公证，第一次打开只需确认一次。
 
 **授权**：麦克风必须给，第一次按住键时会问，允许后再按一次。辅助功能只有打开「直接打到光标处」才需要。
 

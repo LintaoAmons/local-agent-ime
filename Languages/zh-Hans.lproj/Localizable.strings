@@ -18,7 +18,7 @@
 "No microphone permission. Allow it, then hold the keys again." = "没有麦克风权限，允许之后再按一次";
 "Cannot open the microphone: %@" = "麦克风打不开：%@";
 "No microphone available" = "没有可用的麦克风";
-"The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@" = "没装普通话(zh_CN)的听写模型。请到「系统设置，键盘，听写」里添加。已装：%@";
+"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "没装语音模型。请到「系统设置，键盘，听写」里添加英文或普通话。";
 "Cannot register Control+Option+Space (%@). Another app may be using it." = "Control+Option+空格注册不上(%@)，可能被别的程序占了";
 "Could not change Start at Login: %@" = "登录时自动启动没设成：%@";
 "The recognizer offered no usable audio format" = "识别器没有给出可用的声音格式";
@@ -32,6 +32,10 @@
 "Open Glossary" = "打开词表";
 "Reload Glossary" = "重新载入词表";
 "Start at Login" = "登录时自动启动";
+"Recognizes %@" = "能识别 %@";
+"No speech model" = "没有语音模型";
+"English" = "英文";
+"Mandarin" = "普通话";
 "Polishing session, process %@" = "润色会话进程号 %@";
 "Polishing session not running" = "润色会话没有在跑";
 "Quit" = "退出";

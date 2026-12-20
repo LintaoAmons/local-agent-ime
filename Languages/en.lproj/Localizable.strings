@@ -18,7 +18,7 @@
 "No microphone permission. Allow it, then hold the keys again." = "No microphone permission. Allow it, then hold the keys again.";
 "Cannot open the microphone: %@" = "Cannot open the microphone: %@";
 "No microphone available" = "No microphone available";
-"The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@" = "The Mandarin (zh_CN) dictation model is not installed. Add it in System Settings > Keyboard > Dictation. Installed: %@";
+"No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation." = "No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation.";
 "Cannot register Control+Option+Space (%@). Another app may be using it." = "Cannot register Control+Option+Space (%@). Another app may be using it.";
 "Could not change Start at Login: %@" = "Could not change Start at Login: %@";
 "The recognizer offered no usable audio format" = "The recognizer offered no usable audio format";
@@ -32,6 +32,10 @@
 "Open Glossary" = "Open Glossary";
 "Reload Glossary" = "Reload Glossary";
 "Start at Login" = "Start at Login";
+"Recognizes %@" = "Recognizes %@";
+"No speech model" = "No speech model";
+"English" = "English";
+"Mandarin" = "Mandarin";
 "Polishing session, process %@" = "Polishing session, process %@";
 "Polishing session not running" = "Polishing session not running";
 "Quit" = "Quit";
