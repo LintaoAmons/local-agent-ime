@@ -1,6 +1,7 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"The %@ speech model is not installed. Choose Automatic in Settings." = "沒有安裝%@的語音模型，請在設定中改成自動。";
 "Listening" = "聆聽中";
 "Transcribing" = "正在轉成文字";
 "Heard no speech" = "沒有聽到說話";
@@ -26,13 +27,54 @@
 "Cannot allocate an audio buffer" = "無法配置聲音緩衝區";
 "Cannot find the claude command" = "找不到 claude 指令";
 
+/* Main window */
+"History" = "歷史記錄";
+"Settings" = "設定";
+"Search" = "搜尋";
+"Recognized" = "辨識原文";
+"Polished, click to edit" = "潤飾後，按一下即可修改";
+"Nothing here yet. Hold Control+Option+Space and speak." = "還沒有記錄。按住 Control+Option+空白鍵說句話。";
+"No match" = "找不到符合的項目";
+"typed at the cursor" = "已輸入到游標處";
+"edited by you" = "你修改過";
+"Not polished" = "沒有潤飾成功";
+"Click to edit" = "按一下修改";
+"Confirm" = "確認";
+"Cancel" = "取消";
+"Edit saved and sent to the polishing session" = "修改已儲存，潤飾工作階段已收到";
+"Edit saved. It will be used from the next polishing session." = "修改已儲存，下一個潤飾工作階段開始生效";
+"Polished text" = "潤飾後的文字";
+"Type at the cursor" = "直接輸入到游標處";
+"Copy to the clipboard only" = "只拷貝到剪貼板";
+"Accessibility permission is missing, so text is only copied." = "沒有輔助使用權限，文字只會拷貝。";
+"Allow…" = "前往允許…";
+"Speech" = "辨識語言";
+"Automatic" = "自動";
+"Automatic handles English, Mandarin and both mixed." = "自動可以辨識英文、普通話和中英夾雜。";
+"Installed models" = "已安裝的語音模型";
+"Clear History…" = "清除歷史記錄…";
+"Kept on this Mac in %@" = "儲存在這台 Mac 的 %@";
+"Delete all history? This cannot be undone. The glossary is kept." = "要刪除所有歷史記錄嗎？刪除後無法還原。詞彙表會保留。";
+"Delete All" = "全部刪除";
+"History cleared" = "歷史記錄已清除";
+
+/* Edit menu */
+"Edit" = "編輯";
+"Undo" = "還原";
+"Redo" = "重做";
+"Cut" = "剪下";
+"Copy" = "拷貝";
+"Paste" = "貼上";
+"Select All" = "全選";
+"Close Window" = "關閉視窗";
+
 /* Menu */
-"Paste at Cursor" = "直接貼到游標處";
-"No permission, copying only. Click to ask again." = "沒有權限，目前只會拷貝。按這裡重新要求";
+"Cannot type at the cursor. Allow Accessibility…" = "無法輸入到游標處，按這裡允許輔助使用…";
+"History…" = "歷史記錄…";
+"Settings…" = "設定…";
 "Open Glossary" = "開啟詞彙表";
 "Reload Glossary" = "重新載入詞彙表";
 "Start at Login" = "登入時自動啟動";
-"Recognizes %@" = "可辨識 %@";
 "No speech model" = "沒有語音模型";
 "English" = "英文";
 "Mandarin" = "普通話";
@@ -44,9 +86,7 @@
 "Confirmed" = "已確認";
 "Learned, to be confirmed" = "學到的，待確認";
 
-/* history.txt */
-"Raw:" = "原話：";
-"Polished:" = "潤飾：";
+/* history.jsonl */
 "(failed)" = "(沒有成功)";
 
 /* Command line, --cli */

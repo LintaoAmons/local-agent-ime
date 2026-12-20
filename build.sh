@@ -10,7 +10,7 @@ mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 cp Info.plist "$app/Contents/"
 plutil -lint -s Languages/*.lproj/*.strings
 cp -R Languages/*.lproj "$app/Contents/Resources/"
-swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" main.swift -o "$app/Contents/MacOS/local-agent-ime"
+swiftc -O -swift-version 5 -target "$(uname -m)-apple-macos26.0" ./*.swift -o "$app/Contents/MacOS/local-agent-ime"
 if [ -n "$SIGN_IDENTITY" ]; then
     codesign --force --options runtime --timestamp --entitlements Entitlements.plist --sign "$SIGN_IDENTITY" "$app"
 else

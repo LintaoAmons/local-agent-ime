@@ -1,6 +1,7 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"The %@ speech model is not installed. Choose Automatic in Settings." = "The %@ speech model is not installed. Choose Automatic in Settings.";
 "Listening" = "Listening";
 "Transcribing" = "Transcribing";
 "Heard no speech" = "Heard no speech";
@@ -26,13 +27,54 @@
 "Cannot allocate an audio buffer" = "Cannot allocate an audio buffer";
 "Cannot find the claude command" = "Cannot find the claude command";
 
+/* Main window */
+"History" = "History";
+"Settings" = "Settings";
+"Search" = "Search";
+"Recognized" = "Recognized";
+"Polished, click to edit" = "Polished, click to edit";
+"Nothing here yet. Hold Control+Option+Space and speak." = "Nothing here yet. Hold Control+Option+Space and speak.";
+"No match" = "No match";
+"typed at the cursor" = "typed at the cursor";
+"edited by you" = "edited by you";
+"Not polished" = "Not polished";
+"Click to edit" = "Click to edit";
+"Confirm" = "Confirm";
+"Cancel" = "Cancel";
+"Edit saved and sent to the polishing session" = "Edit saved and sent to the polishing session";
+"Edit saved. It will be used from the next polishing session." = "Edit saved. It will be used from the next polishing session.";
+"Polished text" = "Polished text";
+"Type at the cursor" = "Type at the cursor";
+"Copy to the clipboard only" = "Copy to the clipboard only";
+"Accessibility permission is missing, so text is only copied." = "Accessibility permission is missing, so text is only copied.";
+"Allow…" = "Allow…";
+"Speech" = "Speech";
+"Automatic" = "Automatic";
+"Automatic handles English, Mandarin and both mixed." = "Automatic handles English, Mandarin and both mixed.";
+"Installed models" = "Installed models";
+"Clear History…" = "Clear History…";
+"Kept on this Mac in %@" = "Kept on this Mac in %@";
+"Delete all history? This cannot be undone. The glossary is kept." = "Delete all history? This cannot be undone. The glossary is kept.";
+"Delete All" = "Delete All";
+"History cleared" = "History cleared";
+
+/* Edit menu */
+"Edit" = "Edit";
+"Undo" = "Undo";
+"Redo" = "Redo";
+"Cut" = "Cut";
+"Copy" = "Copy";
+"Paste" = "Paste";
+"Select All" = "Select All";
+"Close Window" = "Close Window";
+
 /* Menu */
-"Paste at Cursor" = "Paste at Cursor";
-"No permission, copying only. Click to ask again." = "No permission, copying only. Click to ask again.";
+"Cannot type at the cursor. Allow Accessibility…" = "Cannot type at the cursor. Allow Accessibility…";
+"History…" = "History…";
+"Settings…" = "Settings…";
 "Open Glossary" = "Open Glossary";
 "Reload Glossary" = "Reload Glossary";
 "Start at Login" = "Start at Login";
-"Recognizes %@" = "Recognizes %@";
 "No speech model" = "No speech model";
 "English" = "English";
 "Mandarin" = "Mandarin";
@@ -44,9 +86,7 @@
 "Confirmed" = "Confirmed";
 "Learned, to be confirmed" = "Learned, to be confirmed";
 
-/* history.txt */
-"Raw:" = "Raw:";
-"Polished:" = "Polished:";
+/* history.jsonl */
 "(failed)" = "(failed)";
 
 /* Command line, --cli */

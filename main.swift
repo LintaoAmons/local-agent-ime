@@ -1,6 +1,6 @@
 // Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
 // 设计: 系统自带的本机识别出字(中文英文各一个识别器同时听), 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
-// 全部源码在这一个文件里, 用 build.sh 直接 swiftc 编译, 不引第三方库。
+// 这个文件是主流程; History.swift 是历史记录, MainWindow.swift 是主窗口。用 build.sh 直接 swiftc 编译, 不引第三方库。
 import AppKit
 import AVFoundation
 import Carbon.HIToolbox
@@ -23,6 +23,8 @@ let interface: Bundle = {
     let best = Bundle.preferredLocalizations(from: names, forPreferences: Array(Locale.preferredLanguages.prefix(1)))
     return best.first.flatMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.flatMap(Bundle.init(path:)) ?? .main
 }()
+
+let interfaceLocale = Locale(identifier: interface.bundleURL.deletingPathExtension().lastPathComponent)
 
 /// 用户看得到的文字都从这里过。键就是英文原文, 所以某个语言漏翻一条时显示英文。
 /// 插进去的值一律先变成 String: 键里就只有 %@, 进程号也不会被加上千位分隔符。
@@ -112,7 +114,7 @@ private struct Recognizer {
 
     /// 只查不下载: 装了哪种语言的模型就用哪种, 一种都没有才报错。
     /// 英文先用 SpeechTranscriber, 实测比听写模型准; 它不在系统设置里, 没有时退回英文听写模型。
-    static func installed() async throws -> [Recognizer] {
+    static func installed(_ choice: SpeechChoice = .automatic) async throws -> [Recognizer] {
         func has(_ locale: Locale?, in installed: [Locale]) -> Locale? {
             locale.flatMap { wanted in installed.contains { $0.identifier(.bcp47) == wanted.identifier(.bcp47) } ? wanted : nil }
         }
@@ -124,9 +126,10 @@ private struct Recognizer {
             }
         }
         var found: [Recognizer] = []
-        if let chinese = await dictation("zh_CN") { found.append(Recognizer(\.chinese, chinese)) }
+        if choice != .english, let chinese = await dictation("zh_CN") { found.append(Recognizer(\.chinese, chinese)) }
         let english = await SpeechTranscriber.supportedLocale(equivalentTo: Locale(identifier: "en_US"))
-        if let locale = has(english, in: await SpeechTranscriber.installedLocales) {
+        if choice == .mandarin {
+        } else if let locale = has(english, in: await SpeechTranscriber.installedLocales) {
             found.append(Recognizer(\.english, SpeechTranscriber(
                 locale: locale, transcriptionOptions: [], reportingOptions: [.volatileResults],
                 attributeOptions: [.transcriptionConfidence])))
@@ -134,6 +137,7 @@ private struct Recognizer {
             found.append(Recognizer(\.english, english))
         }
         guard !found.isEmpty else {
+            if choice != .automatic { throw AppError(L("The \(choice.name) speech model is not installed. Choose Automatic in Settings.")) }
             throw AppError(L("No speech model is installed. Add English or Mandarin in System Settings > Keyboard > Dictation."))
         }
         return found
@@ -156,10 +160,10 @@ final class Recognition {
     private let task: Task<Heard, Error>
 
     /// onPartial 在后台线程被调用, 给的是到目前为止的整段文字(还会变)。
-    init(terms: [String], onPartial: (@Sendable (String) -> Void)? = nil) {
+    init(terms: [String], speech: SpeechChoice = .automatic, onPartial: (@Sendable (String) -> Void)? = nil) {
         let (stream, continuation) = AsyncStream.makeStream(of: AVAudioPCMBuffer.self)
         input = continuation
-        task = Task { try await Self.run(stream, terms: terms, onPartial: onPartial) }
+        task = Task { try await Self.run(stream, terms: terms, speech: speech, onPartial: onPartial) }
     }
 
     func feed(_ buffer: AVAudioPCMBuffer) { input.yield(buffer) }
@@ -177,9 +181,9 @@ final class Recognition {
         }
     }
 
-    private static func run(_ audio: AsyncStream<AVAudioPCMBuffer>, terms: [String],
+    private static func run(_ audio: AsyncStream<AVAudioPCMBuffer>, terms: [String], speech: SpeechChoice,
                             onPartial: (@Sendable (String) -> Void)?) async throws -> Heard {
-        let recognizers = try await Recognizer.installed()
+        let recognizers = try await Recognizer.installed(speech)
         let modules = recognizers.map(\.module)
         guard let format = await SpeechAnalyzer.bestAvailableAudioFormat(compatibleWith: modules) else {
             throw AppError(L("The recognizer offered no usable audio format"))
@@ -290,11 +294,12 @@ final class Microphone: AudioSource {
 
 // MARK: - 数据文件夹
 
-/// ~/.local-agent-ime: CLAUDE.md(校对规定), glossary.txt(词表, 程序只读), history.txt(最近 20 条文字)。
+/// ~/.local-agent-ime: CLAUDE.md(校对规定), glossary.txt(词表, 程序只读), history.jsonl(说过的每一句)。
 struct DataFolder {
     let url: URL
     var glossary: URL { url.appendingPathComponent("glossary.txt") }
-    private var history: URL { url.appendingPathComponent("history.txt") }
+    var history: URL { url.appendingPathComponent("history.jsonl") }
+    var oldHistory: URL { url.appendingPathComponent("history.txt") }
 
     /// 改名前的数据文件夹整个挪过来。新的已经在了就不动旧的。
     func adopt(_ old: URL) throws {
@@ -320,21 +325,36 @@ struct DataFolder {
         let words = try String(contentsOf: glossary, encoding: .utf8)
         let section = "文件：\(glossary.path)，会话开始时的内容：\n\n\(words)"
         return rules.contains("@glossary.txt")
-            ? rules.replacingOccurrences(of: "@glossary.txt", with: section) + languageRule
-            : rules + "\n\n" + section + languageRule
+            ? rules.replacingOccurrences(of: "@glossary.txt", with: section) + languageRule + historyRule()
+            : rules + "\n\n" + section + languageRule + historyRule()
     }
 
-    func record(raw: String, reply: String) {
-        let oneLine = { (text: String) in text.replacingOccurrences(of: "\n", with: " ") }
-        let clock = DateFormatter()
-        clock.dateFormat = "yyyy-MM-dd HH:mm:ss"
-        let old = ((try? String(contentsOf: history, encoding: .utf8)) ?? "")
-            .components(separatedBy: "\n\n").filter { !$0.isEmpty }
-        let entry = "\(clock.string(from: Date()))\n\(L("Raw:")) \(oneLine(raw))\n\(L("Polished:")) \(oneLine(reply))"
-        try? ((old + [entry]).suffix(20).joined(separator: "\n\n") + "\n\n")
-            .write(to: history, atomically: true, encoding: .utf8)
-        try? FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: history.path)
+    /// 最近的 20 条修改直接写进系统提示: 换会话之后也记得人喜欢怎么改, 不用先读文件。
+    private func historyRule() -> String {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        let edits = ((try? String(contentsOf: history, encoding: .utf8)) ?? "").split(separator: "\n")
+            .compactMap { try? decoder.decode(Utterance.self, from: Data($0.utf8)) }
+            .filter { $0.edited != nil }.sorted { $0.editedAt ?? $0.time < $1.editedAt ?? $1.time }.suffix(20)
+        return """
+
+        ## 历史和用户的修改
+
+        说过的每一句都在 \(history.path)，每行一条 JSON：time 时间，raw 识别原文，polished 你润色后的文字，typed 打到光标处的文字，glossary 改词表时记下的词条，edited 用户改成的样子，editedAt 修改时间。没有的项不写。需要找规律时自己用 Read 或 Grep 去读全部，只读，不许改这个文件。平常校对不用每句都去读，用户在等。
+
+        以「\(editMark)」开头的消息不是要校对的内容：这是用户亲手把你的润色稿改成了他要的样子。先分清改的是哪一种：改的是措辞、语气、标点、格式、用词，就是他喜欢的写法，以后同类的话都照这个方向润色，即使这和上面的一般规定不一样；加上或删掉的是这一句独有的内容或要求(例如补了一句「先不要改代码」)，只算这一句的，不许带到别的话里，因为那等于替他提了没说过的要求。改动里有明确的误听纠正时，照「学新词」的办法记进词表。最后只回复「已记下」。
+
+        用户最近的修改，从早到晚：
+        \(edits.isEmpty ? "(还没有)" : edits.map(editMessage).joined(separator: "\n\n"))
+
+        """
     }
+}
+
+private let editMark = "[用户的修改]"
+/// 一条修改的写法, 当场发给会话和写进系统提示用同一种。
+func editMessage(_ one: Utterance) -> String {
+    "\(editMark)\n识别原文：\(one.raw)\n润色后：\(one.polished ?? "(润色没成)")\n用户改成：\(one.edited ?? "")"
 }
 
 private let hintMark = "[另一种识别]"
@@ -421,8 +441,8 @@ final class PolishSession {
         guard let claude = path.split(separator: ":").map({ "\($0)/claude" })
             .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw AppError(L("Cannot find the claude command")) }
         process.executableURL = URL(fileURLWithPath: claude)
-        // --no-session-persistence: 说过的话只留在 history.txt 的 20 条里, 不在 ~/.claude 另存一份。
-        process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Edit", "--permission-mode", "acceptEdits",
+        // --no-session-persistence: 说过的话只留在 history.jsonl 里, 不在 ~/.claude 另存一份。
+        process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Grep,Edit", "--permission-mode", "acceptEdits",
                              "--strict-mcp-config", "--disable-slash-commands", "--no-session-persistence",
                              "--system-prompt", try folder.systemPrompt(),
                              "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"]
@@ -545,11 +565,11 @@ final class Polisher {
     }
 
     /// done 恰好调用一次。超时从交进来那一刻算, 排队和预热的时间都算在内。
-    func polish(_ text: String, accept: @escaping (String) -> Bool = { _ in true }, done: @escaping (String?) -> Void) {
+    func polish(_ text: String, within limit: TimeInterval? = nil, accept: @escaping (String) -> Bool = { _ in true }, done: @escaping (String?) -> Void) {
         lastID += 1
         let id = lastID
         queue.append(Job(id: id, text: text, accept: accept, done: done))
-        DispatchQueue.main.asyncAfter(deadline: .now() + timeout) { [weak self] in
+        DispatchQueue.main.asyncAfter(deadline: .now() + (limit ?? timeout)) { [weak self] in
             MainActor.assumeIsolated { self?.expire(id) }
         }
         if current == nil, next == nil { prepareNext() }
@@ -782,7 +802,7 @@ struct Surroundings {
 }
 
 /// 自己的错误只说那一句话, 系统的错误用系统给的说法。
-private func describe(_ error: Error) -> String { (error as? AppError)?.description ?? error.localizedDescription }
+func describe(_ error: Error) -> String { (error as? AppError)?.description ?? error.localizedDescription }
 private let savedMark = "已记下"
 
 /// 是在纠正词表就给出要发给会话的话。校对规定里只认「纠正」, 所以英文说法在这里换成它, 早先建好的 CLAUDE.md 也管用。
@@ -794,7 +814,7 @@ private func correction(in raw: String) -> String? {
 
 @MainActor
 final class Controller {
-    private final class Utterance {
+    private final class Recording {
         let source: AudioSource, recognition: Recognition
         init(source: AudioSource, recognition: Recognition) { (self.source, self.recognition) = (source, recognition) }
     }
@@ -802,15 +822,17 @@ final class Controller {
     let polisher: Polisher
     let folder: DataFolder
     var world: Surroundings
-    var typeAtCursor = false
+    let settings: Settings
+    let history: History
     var onListening: (Bool) -> Void = { _ in }
-    private var listening: Utterance?
+    private var listening: Recording?
     private var presses = 0
     private var latest = 0                 // 最近一句进了剪贴板的原话的序号
     private(set) var unfinished = 0        // 松开了但还没有结局的句数
 
-    init(folder: DataFolder, polisher: Polisher, world: Surroundings) {
-        (self.folder, self.polisher, self.world) = (folder, polisher, world)
+    init(folder: DataFolder, polisher: Polisher, settings: Settings, world: Surroundings) {
+        (self.folder, self.polisher, self.settings, self.world) = (folder, polisher, settings, world)
+        history = History(folder.history)
     }
 
     func press() {
@@ -819,13 +841,13 @@ final class Controller {
         let terms = (try? glossaryTerms(folder.glossary)) ?? []
         presses += 1
         let mine = presses
-        let recognition = Recognition(terms: terms) { [weak self] text in
+        let recognition = Recognition(terms: terms, speech: settings.speech) { [weak self] text in
             DispatchQueue.main.async { MainActor.assumeIsolated {
                 // 上一句迟到的半截字不能显示到这一句上
                 if let self, self.listening != nil, self.presses == mine { self.badge.show(L("Listening"), live: text, for: nil) }
             } }
         }
-        let utterance = Utterance(source: world.makeSource(), recognition: recognition)
+        let utterance = Recording(source: world.makeSource(), recognition: recognition)
         listening = utterance
         onListening(true)
         say(L("Listening"), for: nil, whileListening: true)
@@ -864,11 +886,10 @@ final class Controller {
             polisher.polish(correction, accept: { $0.contains(savedMark) }) { [self] reply in
                 // 「已记下」是和会话约定的记号, 显示时换成界面语言的说法, 只留后面的词条
                 let saved = reply.map { text in
-                    let entry = text[text.range(of: savedMark)!.upperBound...]
-                    return L("Saved: \(entry.trimmingCharacters(in: CharacterSet(charactersIn: ":： \n")))")
+                    text[text.range(of: savedMark)!.upperBound...].trimmingCharacters(in: CharacterSet(charactersIn: ":： \n"))
                 }
-                folder.record(raw: raw, reply: saved ?? L("(failed)"))
-                settle(saved ?? L("Not saved. Please say it again."), for: 3)
+                record(Utterance(raw: raw, glossary: saved ?? L("(failed)")))
+                settle(saved.map { L("Saved: \($0)") } ?? L("Not saved. Please say it again."), for: 3)
             }
             return
         }
@@ -877,19 +898,51 @@ final class Controller {
         copy(raw)
         say(L("Raw text copied, polishing"), for: nil)
         polisher.polish(raw + (hint.map { "\n\n\(hintMark) \($0)" } ?? "")) { [self] polished in
-            folder.record(raw: raw, reply: polished ?? L("(failed)"))
+            let typing = settings.typeAtCursor
+            let permitted = typing && world.cursorPermitted()   // 每次现查, 权限随时会来会走
+            record(Utterance(raw: raw, polished: polished, typed: permitted ? polished : nil))
             guard let polished else { return settle(L("Polishing failed. The raw text is in the clipboard."), for: 3) }
-            let permitted = typeAtCursor && world.cursorPermitted()   // 每次现查, 权限随时会来会走
-            // 后一句的原话已经在剪贴板里了, 不拿前一句盖掉它(它在 history.txt 里); 要打字时则每句都得打出去
+            // 后一句的原话已经在剪贴板里了, 不拿前一句盖掉它(它在历史里); 要打字时则每句都得打出去
             guard mine == latest || permitted else { return unfinished -= 1 }
             copy(polished)
             if permitted { world.paste() }
             if listening == nil { world.ding() }   // 正在录下一句时不响, 免得录进去
-            if typeAtCursor, !permitted {
+            if typing, !permitted {
                 return settle(L("Not typed: allow Local Agent IME in System Settings > Privacy & Security > Accessibility. Copied, press Command+V."), for: 8)
             }
             settle(permitted ? L("Pasted at the cursor") : L("Polished text copied"))
         }
+    }
+
+    /// 人在历史里改了一条: 先存盘, 再告诉润色会话。会话没接住也不丢, 换会话时系统提示里会带上。
+    func edit(_ id: String, to text: String) throws {
+        let message = editMessage(try history.edit(id, to: text))
+        world.log("to session: \(message)")
+        unfinished += 1
+        polisher.polish(message, within: 60, accept: { $0.contains(savedMark) }) { [self] reply in
+            world.log("session replied: \(reply ?? "nothing")")
+            settle(reply == nil ? L("Edit saved. It will be used from the next polishing session.") : L("Edit saved and sent to the polishing session"), for: 3)
+        }
+    }
+
+    /// 换一个会话, 不然在用的那个还记得刚清掉的话。
+    func clearHistory() {
+        do { try history.clear() } catch { return say(describe(error), for: 5) }
+        polisher.reload { [weak self] in self?.say(L("History cleared")) }
+    }
+
+    func toggleLogin() {
+        let service = SMAppService.mainApp
+        do {
+            if service.status == .enabled { try service.unregister() } else { try service.register() }
+            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+        } catch {
+            say(L("Could not change Start at Login: \(error.localizedDescription)"), for: 6)
+        }
+    }
+
+    private func record(_ utterance: Utterance) {
+        do { try history.append(utterance) } catch { world.log("history: \(error)") }
     }
 
     func submitForTest(_ raw: String) {
@@ -921,8 +974,7 @@ final class Controller {
 final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
     private var controller: Controller!
-    private var languages: [String] = []
-    private static let typeKey = "typeAtCursor"
+    private lazy var window = MainWindow(controller)
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         let home = FileManager.default.homeDirectoryForCurrentUser
@@ -931,11 +983,12 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try folder.adopt(home.appendingPathComponent(".hold-to-talk"))
             try folder.prepare()
         }
-        controller = Controller(folder: folder, polisher: Polisher(folder: folder), world: Surroundings())
-        UserDefaults.standard.register(defaults: [Self.typeKey: true])   // 默认打到光标处, 人关掉过就听人的
-        controller.typeAtCursor = UserDefaults.standard.bool(forKey: Self.typeKey)
+        controller = Controller(folder: folder, polisher: Polisher(folder: folder),
+                                settings: Settings(store: .standard), world: Surroundings())
+        try? controller.history.adopt(folder.oldHistory)
+        NSApp.mainMenu = editingMenu()
         // 没有权限就打不出字, 启动时由系统弹框说清楚, 不等人发现要自己粘贴
-        if controller.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
+        if controller.settings.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
         controller.onListening = { [weak self] in self?.setIcon(listening: $0) }
         setIcon(listening: false)
         let menu = NSMenu()
@@ -949,7 +1002,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         Task {   // 先认一小段静音, 把模型读进内存, 模型没装也在这时就说
             do { try await warmUpRecognizer() } catch { controller.say(describe(error), for: 10) }
-            languages = await Recognition.languages()
+            controller.settings.languages = await Recognition.languages()
         }
     }
 
@@ -960,15 +1013,17 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        buildMenu(menu, typing: controller.typeAtCursor, permitted: Cursor.permitted,
-                  startsAtLogin: SMAppService.mainApp.status == .enabled, languages: languages, pid: controller.polisher.pid, target: self)
+        buildMenu(menu, needsPermission: controller.settings.typeAtCursor && !Cursor.permitted, pid: controller.polisher.pid, target: self)
     }
 
-    @objc func toggleTyping() {
-        controller.typeAtCursor.toggle()
-        UserDefaults.standard.set(controller.typeAtCursor, forKey: Self.typeKey)
-        if controller.typeAtCursor, !Cursor.permitted { Cursor.askPermission() }
+    /// 已经开着时再打开一次(双击图标), 就把主窗口拿出来, 免得人以为没反应。
+    func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows: Bool) -> Bool {
+        openHistory()
+        return false
     }
+
+    @objc func openHistory() { window.show(.history) }
+    @objc func openSettings() { window.show(.settings) }
     @objc func askPermission() { Cursor.askPermission() }
     @objc func openGlossary() {
         let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText)
@@ -982,33 +1037,25 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
         controller.say(L("Reloading the glossary"))
         controller.polisher.reload { [weak self] in self?.controller.say(L("Glossary reloaded")) }
     }
-    @objc func toggleLogin() {
-        let service = SMAppService.mainApp
-        do {
-            if service.status == .enabled { try service.unregister() } else { try service.register() }
-            if service.status == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
-        } catch {
-            controller.say(L("Could not change Start at Login: \(error.localizedDescription)"), for: 6)
-        }
-    }
 }
 
 @MainActor
-private func buildMenu(_ menu: NSMenu, typing: Bool, permitted: Bool, startsAtLogin: Bool, languages: [String], pid: pid_t?, target: MenuBarApp?) {
+private func buildMenu(_ menu: NSMenu, needsPermission: Bool, pid: pid_t?, target: MenuBarApp?) {
     menu.removeAllItems()
-    func add(_ title: String, _ action: Selector?, on: Bool = false) {
-        let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
-        item.target = action == #selector(NSApplication.terminate) ? NSApp : target
-        item.state = on ? .on : .off
+    func add(_ title: String, _ action: Selector?) {
+        menu.addItem(withTitle: title, action: action, keyEquivalent: "").target =
+            action == #selector(NSApplication.terminate) ? NSApp : target
     }
-    add(L("Paste at Cursor"), #selector(MenuBarApp.toggleTyping), on: typing)
-    if typing, !permitted { add(L("No permission, copying only. Click to ask again."), #selector(MenuBarApp.askPermission)) }
+    if needsPermission {
+        add(L("Cannot type at the cursor. Allow Accessibility…"), #selector(MenuBarApp.askPermission))
+        menu.addItem(.separator())
+    }
+    add(L("History…"), #selector(MenuBarApp.openHistory))
+    add(L("Settings…"), #selector(MenuBarApp.openSettings))
     menu.addItem(.separator())
     add(L("Open Glossary"), #selector(MenuBarApp.openGlossary))
     add(L("Reload Glossary"), #selector(MenuBarApp.reloadGlossary))
     menu.addItem(.separator())
-    add(L("Start at Login"), #selector(MenuBarApp.toggleLogin), on: startsAtLogin)
-    add(languages.isEmpty ? L("No speech model") : L("Recognizes \(languages.joined(separator: ", "))"), nil)
     add(pid.map { L("Polishing session, process \(String($0))") } ?? L("Polishing session not running"), nil)
     add(L("Quit"), #selector(NSApplication.terminate))
 }
@@ -1048,7 +1095,8 @@ final class FileSource: AudioSource {
 
 /// local-agent-ime --test 数据文件夹 [--limit 字数] [--shots 图片文件夹] [-AppleLanguages '(zh-Hans)'] 动作...
 /// 动作: 音频文件路径 | text:一句原话 | during:kill 或 during:stop(作用在下一句润色途中) | nowait(下一句不等结果)
-///       | kill | reload | menu | typing:on/off | ax:on/off | sleep:秒
+///       | kill | reload | menu | typing:on/off | ax:on/off | speech:automatic/english/mandarin | sleep:秒
+///       | edit:改成什么(改最近一条) | clear | history | oldest | settings(后三个打开主窗口, 给了 --shots 就截图)
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
 @MainActor
 func runTest(_ arguments: [String]) async throws {
@@ -1089,7 +1137,11 @@ func runTest(_ arguments: [String]) async throws {
         log(text)
         DispatchQueue.main.async { shoot(controller.badge.view) }
     }
-    controller = Controller(folder: folder, polisher: Polisher(folder: folder, characterLimit: limit), world: world)
+    controller = Controller(folder: folder, polisher: Polisher(folder: folder, characterLimit: limit),
+                            settings: Settings(store: nil), world: world)
+    controller.settings.typeAtCursor = false
+    try controller.history.adopt(folder.oldHistory)
+    let window = MainWindow(controller)
     world.pasteboard.setString("original content", forType: .string)
     _ = try HoldKey(onPress: { log("key down"); controller.press() }, onRelease: { log("key up"); controller.release() })
     func key(_ kind: Int) {
@@ -1114,13 +1166,36 @@ func runTest(_ arguments: [String]) async throws {
         let value = parts.count > 1 ? parts[1] : ""
         log("--- \(parts[0] == "text" ? action : (action as NSString).lastPathComponent)")
         switch parts[0] {
-        case "typing": controller.typeAtCursor = value == "on"
+        case "typing": controller.settings.typeAtCursor = value == "on"
         case "ax": permitted = value == "on"
         case "menu":
             let menu = NSMenu()
-            buildMenu(menu, typing: controller.typeAtCursor, permitted: permitted, startsAtLogin: false,
-                      languages: await Recognition.languages(), pid: controller.polisher.pid, target: nil)
-            for item in menu.items { log(item.isSeparatorItem ? "----" : (item.state == .on ? "[x] " : "     ") + item.title) }
+            buildMenu(menu, needsPermission: controller.settings.typeAtCursor && !permitted, pid: controller.polisher.pid, target: nil)
+            for item in menu.items { log(item.isSeparatorItem ? "----" : item.title) }
+        case "speech": controller.settings.speech = SpeechChoice(rawValue: value)!
+        case "edit":
+            try controller.edit(controller.history.all.last!.id, to: value)
+            try await until("the edit to settle") { controller.unfinished == 0 }
+        case "clear": controller.clearHistory()
+        case "history", "oldest", "settings":
+            controller.settings.languages = await Recognition.languages()
+            window.show(parts[0] == "settings" ? .settings : .history)
+            try await Task.sleep(for: .milliseconds(600))
+            if parts[0] == "oldest" {
+                func scroller(_ view: NSView) -> NSScrollView? {
+                    (view as? NSScrollView).flatMap { $0.documentView is NSTableView ? $0 : nil } ?? view.subviews.lazy.compactMap(scroller).first
+                }
+                let list = scroller(window.window.contentView!)?.documentView as? NSTableView
+                list?.scrollRowToVisible(list!.numberOfRows - 1)
+                try await Task.sleep(for: .milliseconds(600))
+            }
+            if let shots {
+                let capture = Process()
+                capture.executableURL = URL(fileURLWithPath: "/usr/sbin/screencapture")
+                capture.arguments = ["-x", "-o", "-l\(window.window.windowNumber)", shots.appendingPathComponent("\(parts[0]).png").path]
+                try capture.run()
+                capture.waitUntilExit()
+            }
         case "sleep": try await Task.sleep(for: .seconds(Double(value) ?? 1))
         case "during": during = value
         case "nowait": wait = false

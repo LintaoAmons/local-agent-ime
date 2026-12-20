@@ -1,6 +1,7 @@
 /* Left: the key, keep it as it is. Right: the translation. Keep every %@ (use %1$@, %2$@ to reorder). */
 
 /* Badge, top right of the screen */
+"The %@ speech model is not installed. Choose Automatic in Settings." = "没装%@的语音模型，请在设置里改成自动。";
 "Listening" = "在听";
 "Transcribing" = "正在出字";
 "Heard no speech" = "没听出话";
@@ -26,13 +27,54 @@
 "Cannot allocate an audio buffer" = "申请不到声音缓冲";
 "Cannot find the claude command" = "找不到 claude 命令";
 
+/* Main window */
+"History" = "历史";
+"Settings" = "设置";
+"Search" = "搜索";
+"Recognized" = "识别原文";
+"Polished, click to edit" = "润色后，点一下可以改";
+"Nothing here yet. Hold Control+Option+Space and speak." = "还没有记录。按住 Control+Option+空格说句话。";
+"No match" = "没有找到";
+"typed at the cursor" = "已打到光标处";
+"edited by you" = "你改过";
+"Not polished" = "没有润色成";
+"Click to edit" = "点一下修改";
+"Confirm" = "确认";
+"Cancel" = "取消";
+"Edit saved and sent to the polishing session" = "改动已保存，润色会话已收到";
+"Edit saved. It will be used from the next polishing session." = "改动已保存，换会话后生效";
+"Polished text" = "润色后的文字";
+"Type at the cursor" = "直接打到光标处";
+"Copy to the clipboard only" = "只复制到剪贴板";
+"Accessibility permission is missing, so text is only copied." = "没有辅助功能权限，文字只进剪贴板。";
+"Allow…" = "去允许…";
+"Speech" = "识别语言";
+"Automatic" = "自动";
+"Automatic handles English, Mandarin and both mixed." = "自动可以识别英文、普通话和中英夹杂。";
+"Installed models" = "已装的语音模型";
+"Clear History…" = "清空历史…";
+"Kept on this Mac in %@" = "存在这台 Mac 的 %@";
+"Delete all history? This cannot be undone. The glossary is kept." = "删除全部历史？删了找不回来。词表会保留。";
+"Delete All" = "全部删除";
+"History cleared" = "历史已清空";
+
+/* Edit menu */
+"Edit" = "编辑";
+"Undo" = "撤销";
+"Redo" = "重做";
+"Cut" = "剪切";
+"Copy" = "拷贝";
+"Paste" = "粘贴";
+"Select All" = "全选";
+"Close Window" = "关闭窗口";
+
 /* Menu */
-"Paste at Cursor" = "直接打到光标处";
-"No permission, copying only. Click to ask again." = "没有权限，当前只进剪贴板。点这里重新申请";
+"Cannot type at the cursor. Allow Accessibility…" = "打不到光标处，点这里去给辅助功能权限…";
+"History…" = "历史…";
+"Settings…" = "设置…";
 "Open Glossary" = "打开词表";
 "Reload Glossary" = "重新载入词表";
 "Start at Login" = "登录时自动启动";
-"Recognizes %@" = "能识别 %@";
 "No speech model" = "没有语音模型";
 "English" = "英文";
 "Mandarin" = "普通话";
@@ -44,9 +86,7 @@
 "Confirmed" = "人确认过";
 "Learned, to be confirmed" = "学到的，待确认";
 
-/* history.txt */
-"Raw:" = "原话：";
-"Polished:" = "润色：";
+/* history.jsonl */
 "(failed)" = "(没成)";
 
 /* Command line, --cli */
