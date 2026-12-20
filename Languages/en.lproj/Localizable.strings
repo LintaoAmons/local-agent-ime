@@ -171,3 +171,11 @@
 "Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab." = "Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab.";
 "There is no program at “%@”. Your words are typed as recognized, without polishing." = "There is no program at “%@”. Your words are typed as recognized, without polishing.";
 "Claude Code was not found" = "Claude Code was not found";
+
+/* Settings, the instructions for polishing */
+"Instructions for polishing" = "Instructions for polishing";
+"Custom" = "Custom";
+"Default" = "Default";
+"Discard Changes" = "Discard Changes";
+"Restore the default instructions? Your own version will be deleted." = "Restore the default instructions? Your own version will be deleted.";
+"What Claude Code is told when a session starts. Saving starts a new session. The app always adds its own rules for the glossary, corrections and history after this text. The Claude Session tab shows everything." = "What Claude Code is told when a session starts. Saving starts a new session. The app always adds its own rules for the glossary, corrections and history after this text. The Claude Session tab shows everything.";

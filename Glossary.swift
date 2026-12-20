@@ -42,23 +42,29 @@ func glossaryTerms(_ url: URL) throws -> [String] {
     return parse(try readLines(url)).map(\.right).filter { seen.insert($0).inserted }
 }
 
+/// 「人确认过」和「待确认」两个标题在这个词表里的写法。文件是第一次启动时按当时的界面语言建的, 之后换了语言也不改它。
+func glossaryTitles(_ url: URL) -> (confirmed: String, learned: String) {
+    let titles = ((try? readLines(url)) ?? []).compactMap(heading)
+    let languages = Bundle.main.localizations.compactMap { Bundle.main.path(forResource: $0, ofType: "lproj") }.compactMap(Bundle.init(path:))
+    func used(_ key: String, _ otherwise: String) -> String {
+        let known = languages.map { $0.localizedString(forKey: key, value: nil, table: nil) }
+        return titles.first(where: known.contains) ?? otherwise
+    }
+    return (used("Confirmed", L("Confirmed")), used("Learned, to be confirmed", L("Learned, to be confirmed")))
+}
+
 @MainActor
 final class Glossary: ObservableObject {
     @Published private(set) var entries: [GlossaryEntry] = []
     @Published private(set) var failure: String?
     @Published var search = ""
     let url: URL
-    /// 「人确认过」和「待确认」两个标题的写法。以校对规定里写的为准: 会话照它加词, 而它跟着第一次启动时的界面语言。
     let confirmed: String, learned: String
     var onChange: () -> Void = {}
 
     init(_ folder: DataFolder) {
         url = folder.glossary
-        let rules = (try? String(contentsOf: folder.rules, encoding: .utf8)) ?? ""
-        var titles: [String] = []
-        for match in rules.matches(of: #/「# ([^」]+)」/#) where !titles.contains(String(match.1)) { titles.append(String(match.1)) }
-        confirmed = titles.first ?? L("Confirmed")
-        learned = titles.dropFirst().first ?? L("Learned, to be confirmed")
+        (confirmed, learned) = glossaryTitles(url)
         refresh()
     }
 

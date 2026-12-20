@@ -209,6 +209,10 @@ private struct SettingsView: View {
     let openGlossary: () -> Void
     @State private var clearing = false
     @State private var claude = ""
+    @State private var instructions = ""          // 编辑框里的
+    @State private var savedInstructions = ""     // 会话在用的
+    @State private var instructionsFailure: String?
+    @State private var restoring = false
     @StateObject private var recorder = ShortcutRecorder()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -261,6 +265,7 @@ private struct SettingsView: View {
                 Text(L("Only needed if yours has another name or location, for example a version made by your company. Enter a path or a command name. Shell aliases are not seen."))
                     .font(.caption).foregroundStyle(.secondary)
             }
+            Section { instructionsEditor }
             Section {
                 LabeledContent(L("Glossary")) {
                     Text(String(glossary.entries.count)).monospacedDigit()
@@ -282,7 +287,15 @@ private struct SettingsView: View {
             Button(L("Delete All"), role: .destructive) { controller.clearHistory() }
             Button(L("Cancel"), role: .cancel) {}
         }
-        .onAppear { claude = settings.claude ?? ""; refresh() }
+        .confirmationDialog(L("Restore the default instructions? Your own version will be deleted."), isPresented: $restoring) {
+            Button(L("Restore Default"), role: .destructive) { customize(nil) }
+            Button(L("Cancel"), role: .cancel) {}
+        }
+        .onAppear {
+            claude = settings.claude ?? ""
+            if instructions == savedInstructions { loadInstructions() }   // 没存的改动不冲掉
+            refresh()
+        }
         .onChange(of: settings.claude) { claude = settings.claude ?? "" }
         .onDisappear(perform: recorder.cancel)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in recorder.cancel() }
@@ -311,6 +324,39 @@ private struct SettingsView: View {
                 Link(L("How to install and sign in"), destination: URL(string: "https://code.claude.com/docs/en/setup")!)
             }
         }
+    }
+
+    private var customized: Bool { savedInstructions != defaultInstructions }
+
+    @ViewBuilder private var instructionsEditor: some View {
+        LabeledContent(L("Instructions for polishing")) {
+            if customized { Text(L("Custom")).foregroundStyle(.tint).bold() } else { Text(L("Default")) }
+        }
+        TextEditor(text: $instructions).font(.callout.monospaced()).frame(height: 170)
+        HStack {
+            Button(L("Save")) { customize(instructions) }
+                .disabled(instructions == savedInstructions || instructions.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+            Button(L("Discard Changes")) { instructions = savedInstructions }.disabled(instructions == savedInstructions)
+            Button(L("Restore Default")) { restoring = true }.disabled(!customized)
+        }
+        if let instructionsFailure { Text(instructionsFailure).foregroundStyle(.red) }
+        Text(L("What Claude Code is told when a session starts. Saving starts a new session. The app always adds its own rules for the glossary, corrections and history after this text. The Claude Session tab shows everything."))
+            .font(.caption).foregroundStyle(.secondary)
+    }
+
+    private func loadInstructions() {
+        do {
+            savedInstructions = try controller.folder.customInstructions()?.trimmingCharacters(in: .whitespacesAndNewlines) ?? defaultInstructions
+            instructions = savedInstructions
+        } catch { instructionsFailure = describe(error) }
+    }
+
+    private func customize(_ text: String?) {
+        do {
+            try controller.customize(text)
+            instructionsFailure = nil
+            loadInstructions()
+        } catch { instructionsFailure = describe(error) }
     }
 
     private func useClaude(_ program: String) {

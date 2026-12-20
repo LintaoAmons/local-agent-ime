@@ -171,3 +171,11 @@
 "Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab." = "檢查網路，或在下面換一個程式。要再試，到「Claude 工作階段」頁開始新的工作階段。";
 "There is no program at “%@”. Your words are typed as recognized, without polishing." = "找不到能執行的「%@」。現在打出來的是沒潤飾的原話。";
 "Claude Code was not found" = "找不到 Claude Code";
+
+/* Settings, the instructions for polishing */
+"Instructions for polishing" = "潤飾說明";
+"Custom" = "自訂";
+"Default" = "預設";
+"Discard Changes" = "放棄更動";
+"Restore the default instructions? Your own version will be deleted." = "恢復預設的潤飾說明？你自己寫的會刪掉。";
+"What Claude Code is told when a session starts. Saving starts a new session. The app always adds its own rules for the glossary, corrections and history after this text. The Claude Session tab shows everything." = "工作階段啟動時給 Claude Code 的說明，預設是英文。儲存後會換一個新工作階段。詞彙表、糾正和歷史記錄的規定由應用程式自己加在後面，不用寫；全文在「Claude 工作階段」頁能看到。";

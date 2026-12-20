@@ -171,3 +171,11 @@
 "Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab." = "检查网络，或在下面换一个程序。要再试，到「Claude 会话」页换一个新会话。";
 "There is no program at “%@”. Your words are typed as recognized, without polishing." = "找不到能运行的「%@」。现在打出来的是没润色的原话。";
 "Claude Code was not found" = "没找到 Claude Code";
+
+/* Settings, the instructions for polishing */
+"Instructions for polishing" = "润色说明";
+"Custom" = "自定义";
+"Default" = "默认";
+"Discard Changes" = "放弃改动";
+"Restore the default instructions? Your own version will be deleted." = "恢复默认的润色说明？你自己写的会删掉。";
+"What Claude Code is told when a session starts. Saving starts a new session. The app always adds its own rules for the glossary, corrections and history after this text. The Claude Session tab shows everything." = "会话启动时给 Claude Code 的说明，默认是英文。保存后会换一个新会话。词表、纠正和历史的规定由应用自己加在后面，不用写；全文在「Claude 会话」页能看到。";

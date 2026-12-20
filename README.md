@@ -19,7 +19,11 @@ Local Agent IME recognizes speech on your Mac, with a built-in model that handle
 
 In one sentence: on a computer where cloud voice tools are not an option, it uses the agent you are already allowed to use to turn casual, mixed-language speech into clean text.
 
-Why only Claude Code: the app was made for company computers where Claude Code, sometimes a customized in-house version, is the only agent allowed. If yours has another name or location, [tell the app where it is](#which-claude-code-it-uses).
+### Made for agents that are locked down
+
+Some workplaces allow one agent only: often a customized build that runs nowhere but on the work computer and is limited by company policy, such as an in-house version of Claude Code. You cannot connect other tools to it, and you cannot bring your own.
+
+This app is built to work there too. It starts the agent's command-line program on your Mac, the same one you would run in Terminal, and passes text to it and back. It needs no plug-in, no API key and no server of ours. Today that agent has to be Claude Code, or a customized version that accepts the same command-line options. If yours has another name or location, [tell the app where it is](#which-claude-code-it-uses), and you can [change the instructions](#your-own-instructions) it is given.
 
 Polishing is not local: the recognized text, but never the audio, goes to the service your Claude Code is signed in to. See [Data and privacy](#data-and-privacy).
 
@@ -74,13 +78,19 @@ If yours has another name or is somewhere else, enter its path or command name i
 
 A customized version has to accept the same command-line options as the official one. If it does not, Settings shows the error it gave.
 
+## Your own instructions
+
+When a polishing session starts, the app tells Claude Code how to polish. These instructions are in English, whatever language you speak. You can rewrite them in Settings, under Instructions for polishing, for example to ask for a more formal tone or to always get English. The label there changes from Default to Custom. Saving starts a new session, and Restore Default brings back the original text.
+
+The app always adds its own rules after yours: how to use the glossary, how corrections work, and how to learn from your edits. The Claude Session tab shows the full text under Instructions it was started with.
+
 ## Languages
 
 Speech: English and Mandarin. Mandarin is written in Simplified Chinese.
 
 The interface is in English (the default), Simplified Chinese and Traditional Chinese. It follows the first language in System Settings > General > Language & Region, and falls back to English.
 
-The interface language does not affect your text: polishing keeps the language you spoke and does not translate.
+The interface language does not affect your text: unless you change the instructions, polishing keeps the language you spoke and does not translate.
 
 To add a language, add files only, no code:
 
@@ -149,7 +159,7 @@ To run the automated check, which uses no microphone, your real clipboard or oth
 
 Everything is kept in `~/.local-agent-ime`:
 
-- `CLAUDE.md`: the polishing instructions, written in Chinese
+- `CLAUDE.md`: your own polishing instructions. It exists only if you changed them in Settings. Version 1.8 and earlier always wrote this file, in Chinese; if you never changed it, version 1.9 removes it and uses the English default.
 - `glossary.txt`: your glossary, one entry per line: `misheard=correct`, or only the correct spelling. After editing it in another app, choose Reload Glossary in the menu.
 - `history.jsonl`: everything you said, one JSON object per line, kept until you choose Clear History in Settings. Fields: `time`, `raw` (recognized), `polished`, `typed` (what was typed at the cursor), `glossary` (the entry saved by a correction), `edited` and `editedAt`. A field with nothing in it is left out.
 
@@ -175,7 +185,7 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 一句话：在不能用云端语音工具的电脑上，用你已经被允许的 agent，把随口说的中英混杂的话变成干净的文字。
 
-为什么只支持 Claude Code：它是为公司电脑做的，那里可能只许用 Claude Code，有的还是内网定制版。你的 Claude Code 换了名字或位置时，可以在设置里指定。
+**被限制住的 agent 也能用**：有些工作环境只许用一个 agent，常常是定制版，只能在工作电脑上跑，还受公司规定限制，比如内网定制的 Claude Code。别的工具接不进去，自己的也带不进来。本工具在这种环境里也能用：它在本机启动这个 agent 的命令行程序，就是你在终端里运行的那个，把文字交给它再拿回来，不要插件，不要 API 密钥，也没有我们的服务器。现在这个 agent 要是 Claude Code，或者认得同样命令行参数的定制版。换了名字或位置的，可以在设置里指定；给它的说明也可以自己改。
 
 润色不在本机：识别出的文字(不含声音)会发给 Claude Code 登录的那个服务。
 
@@ -193,7 +203,7 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 我们不如它们的地方：它们都还有 Windows、Linux、iPhone 和 Android 版，我们只支持 Apple 芯片、macOS 26 以上的 Mac；它们都列出 100 种以上语言，我们只有英文和普通话；我们的润色只支持 Claude Code，Superwhisper 有很多模型可选，英文还能离线润色；Typeless 和 Wispr Flow 会按所在应用调整语气，Wispr Flow 和 Superwhisper 能做会议记录，我们都没有；它们有带单点登录和客服的企业版，我们没有。公司允许用其中一个的话，它可能更适合你；要求连润色也完全留在本机的，本工具做不到。
 
-**语言**：说英文、普通话或中英夹杂都可以，不用切换，也不用下载或设置：应用自带一个三种都听得懂的模型。润色稿跟着你说的语言走，不翻译。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
+**语言**：说英文、普通话或中英夹杂都可以，不用切换，也不用下载或设置：应用自带一个三种都听得懂的模型。润色稿跟着你说的语言走，不翻译(除非你改了润色说明)。界面有英文(默认)、简体中文和繁体中文，跟随系统设置里排第一的语言，其他语言显示英文。加语言只要加 `Languages/<语言代码>.lproj` 两个文件，做法见上面的 Languages 一节。
 
 **要求**：Apple 芯片，macOS 26 以上，约 200 MB 硬盘和 0.7 GB 内存；润色要装好并登录 Claude Code，不需要另外的 API 密钥；没有它时，直接打出没润色的原话，设置里会写明怎么装和登录。
 
@@ -210,6 +220,8 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 **词表**：词表页把 `~/.local-agent-ime/glossary.txt` 显示成表格，可以搜索、添加、修改、删除，也可以把会话自己学到的词确认下来；「在访达中显示」能找到原文件。只改动你改的那一行，改完自动生效。用别的程序改了文件，要在菜单里点「重新载入词表」。
 
 **用哪个 Claude Code**：先在登录 shell 的 `PATH` 里找名叫 `claude` 的程序，再找 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`，设置里会写明用的是哪个。换了名字或位置的，在设置的「Claude Code 程序」里填路径或命令名；shell 别名认不出来，要填它指向的程序。指定之后不会退回去用别的。定制版要认得官方版的命令行参数，不认时设置里会显示它报的错。
+
+**自己写润色说明**：润色会话启动时，应用会告诉 Claude Code 怎么润色，默认是英文写的，不影响你说什么语言。在设置的「润色说明」里可以改，例如要更正式的语气，或者一律输出英文；改过之后标着「自定义」，保存后换一个新会话，「恢复默认」就变回原来的。词表、纠正和从修改里学习的规定由应用自己加在后面，全文在「Claude 会话」页能看到。
 
 **开机自启**：在设置里打开「登录时自动启动」。打开之后不要移动应用的位置。
 
