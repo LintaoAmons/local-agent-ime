@@ -101,7 +101,6 @@
 "Cannot type at the cursor. Allow Accessibility…" = "打不到光标处，点这里去给辅助功能权限…";
 "History…" = "历史…";
 "Settings…" = "设置…";
-"Open Glossary" = "打开词表";
 "Reload Glossary" = "重新载入词表";
 "Start at Login" = "登录时自动启动";
 "Quit" = "退出";
@@ -145,3 +144,30 @@
 "Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key." = "Raycast、Alfred、ChatGPT 也常用 %@。装了其中一个的话，请在它那边改掉，或者换一个键。";
 "Many apps have shortcuts like %@. While it is chosen here, other apps will not get it." = "很多应用有 %@ 这样的快捷键。在这里选了它，别的应用就收不到了。";
 "%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not." = "%@ 在别的应用里可能用来打特殊字符或移动光标。在这里选了它，那个用法就没有了。";
+
+/* Glossary tab, and which Claude Code to use */
+"Glossary" = "词表";
+"Glossary…" = "词表…";
+"Heard as" = "听成的样子";
+"Correct spelling" = "正确写法";
+"Add…" = "添加…";
+"Save" = "保存";
+"Delete" = "删除";
+"Optional" = "可不填";
+"Open" = "打开";
+"Show in Finder" = "在访达中显示";
+"Helps both recognition and polishing. Changes here take effect by themselves. After editing the file in another app, choose Reload Glossary in the menu." = "识别和润色都会用到。在这里改完自动生效。用别的程序改了文件，要在菜单里点「重新载入词表」。";
+"No entries yet. Add one here, or hold the key and say “Correction, X is Y”." = "还没有词条。在这里添加，或按住键说「纠正，X 是 Y」。";
+"This entry was just changed elsewhere. Please try again." = "这一条刚在别处改过，请再试一次。";
+"This is already in the glossary." = "词表里已经有这一条了。";
+"An entry cannot start with #, and only the correct spelling of a misheard word can contain =." = "词条不能以 # 开头；只有填了「听成的样子」时，正确写法里才能有 =。";
+"Claude Code program" = "Claude Code 程序";
+"Found automatically" = "自动查找";
+"Use This" = "用这个";
+"Choose…" = "选择…";
+"Find Automatically" = "恢复自动查找";
+"Only needed if yours has another name or location, for example a version made by your company. Enter a path or a command name. Shell aliases are not seen." = "只有你的 Claude Code 换了名字或位置(例如公司定制版)时才要填。填路径或命令名，shell 别名认不出来。";
+"Claude Code was found but does not answer" = "找到了 Claude Code，但它没有回应";
+"Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab." = "检查网络，或在下面换一个程序。要再试，到「Claude 会话」页换一个新会话。";
+"There is no program at “%@”. Your words are typed as recognized, without polishing." = "找不到能运行的「%@」。现在打出来的是没润色的原话。";
+"Claude Code was not found" = "没找到 Claude Code";

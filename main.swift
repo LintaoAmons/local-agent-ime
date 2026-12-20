@@ -1,6 +1,6 @@
 // Local Agent IME: 按住键说话, 松开出字。不是系统登记的输入法, 是一个菜单栏程序。
 // 设计: 自带的识别模型在本机出字, 常驻 Claude Code 会话润色。声音只在内存里, 任何时候都不写文件。
-// 这个文件是主流程; HoldKey.swift 是按住的键, Recognition.swift 是识别, History.swift 是历史记录, MainWindow.swift 是主窗口。
+// 这个文件是主流程; HoldKey.swift 是按住的键, Recognition.swift 是识别, History.swift 是历史记录, Glossary.swift 是词表, MainWindow.swift 是主窗口。
 // 用 build.sh 直接 swiftc 编译; 唯一的第三方库是跑模型用的 sherpa-onnx, 静态链接。
 import AppKit
 import AVFoundation
@@ -28,22 +28,6 @@ let interfaceLocale = Locale(identifier: interface.bundleURL.deletingPathExtensi
 /// 用户看得到的文字都从这里过。键就是英文原文, 所以某个语言漏翻一条时显示英文。
 /// 插进去的值一律先变成 String: 键里就只有 %@, 进程号也不会被加上千位分隔符。
 func L(_ key: String.LocalizationValue) -> String { String(localized: key, bundle: interface) }
-
-// MARK: - 词表
-
-/// 词表只读不写。一行一条:「听成的样子=正确写法」或只有正确写法; # 开头是标题。返回去重后的正确写法。
-func glossaryTerms(_ url: URL) throws -> [String] {
-    var seen = Set<String>()
-    return try String(contentsOf: url, encoding: .utf8)
-        .components(separatedBy: .newlines)
-        .map { $0.trimmingCharacters(in: .whitespaces) }
-        .filter { !$0.hasPrefix("#") }
-        .map { line in
-            guard let eq = line.firstIndex(of: "=") else { return line }
-            return line[line.index(after: eq)...].trimmingCharacters(in: .whitespaces)
-        }
-        .filter { !$0.isEmpty && seen.insert($0).inserted }
-}
 
 // MARK: - 麦克风
 
@@ -75,9 +59,10 @@ final class Microphone: AudioSource {
 
 // MARK: - 数据文件夹
 
-/// ~/.local-agent-ime: CLAUDE.md(校对规定), glossary.txt(词表, 程序只读), history.jsonl(说过的每一句)。
+/// ~/.local-agent-ime: CLAUDE.md(校对规定), glossary.txt(词表, 人、会话和词表页都会改), history.jsonl(说过的每一句)。
 struct DataFolder {
     let url: URL
+    var rules: URL { url.appendingPathComponent("CLAUDE.md") }
     var glossary: URL { url.appendingPathComponent("glossary.txt") }
     var history: URL { url.appendingPathComponent("history.jsonl") }
     var oldHistory: URL { url.appendingPathComponent("history.txt") }
@@ -93,7 +78,7 @@ struct DataFolder {
     func prepare() throws {
         try FileManager.default.createDirectory(
             at: url, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
-        for (file, content) in [(url.appendingPathComponent("CLAUDE.md"), polishRules), (glossary, emptyGlossary)]
+        for (file, content) in [(rules, polishRules), (glossary, emptyGlossary)]
         where !FileManager.default.fileExists(atPath: file.path) {
             try content.write(to: file, atomically: true, encoding: .utf8)
         }
@@ -102,7 +87,7 @@ struct DataFolder {
     /// 校对规定加词表当前内容, 作为系统提示传给会话。不靠 claude 自己读 CLAUDE.md:
     /// 2.1.353 在没有点过「信任」的文件夹里不读它, 会话就会把原话当成给自己的话来回答。
     func systemPrompt() throws -> String {
-        let rules = try String(contentsOf: url.appendingPathComponent("CLAUDE.md"), encoding: .utf8)
+        let rules = try String(contentsOf: self.rules, encoding: .utf8)
         let words = try String(contentsOf: glossary, encoding: .utf8)
         let section = "文件：\(glossary.path)，会话开始时的内容：\n\n\(words)"
         return rules.contains("@glossary.txt")
@@ -204,6 +189,15 @@ private func loginShellEnvironment() -> [String: String] {
 
 private struct ClaudeNotFound: Error {}
 
+/// chosen 是人在设置里指定的路径或命令名, nil 是自己找名叫 claude 的。
+/// 指定了却没有这个文件时不退回去自己找: 公司可能只许用那一个, 换一个会把话发到别的服务去。
+/// shell 里的别名和函数不是文件, 这里看不到, 只能由人指定。
+private func findClaude(_ chosen: String?, path: String) -> String? {
+    let name = chosen.map { ($0 as NSString).expandingTildeInPath } ?? "claude"
+    let candidates = name.contains("/") ? [name] : path.split(separator: ":").map { "\($0)/\(name)" }
+    return candidates.first(where: FileManager.default.isExecutableFile(atPath:))
+}
+
 /// 一个 claude 子进程。一次只有一轮在跑, 读到 result 那一行才算这一轮结束。回调都在主线程。
 @MainActor
 final class PolishSession {
@@ -220,14 +214,15 @@ final class PolishSession {
     var onExit: (() -> Void)?
     var pid: pid_t { process.processIdentifier }
 
-    init(folder: DataFolder, environment: [String: String], log: SessionLog) throws {
+    init(folder: DataFolder, environment: [String: String], chosen: String?, log: SessionLog) throws {
         self.log = log
+        (log.program, log.trouble) = (nil, nil)
         instructions = try folder.systemPrompt()
         let home = FileManager.default.homeDirectoryForCurrentUser.path
         let path = (environment["PATH"] ?? "/usr/bin:/bin")
             + ":\(home)/.local/bin:/opt/homebrew/bin:/usr/local/bin"
-        guard let claude = path.split(separator: ":").map({ "\($0)/claude" })
-            .first(where: FileManager.default.isExecutableFile(atPath:)) else { throw ClaudeNotFound() }
+        guard let claude = findClaude(chosen, path: path) else { throw ClaudeNotFound() }
+        log.program = claude
         process.executableURL = URL(fileURLWithPath: claude)
         // --no-session-persistence: 说过的话只留在 history.jsonl 里, 不在 ~/.claude 另存一份。
         process.arguments = ["-p", "--model", "sonnet", "--tools", "Read,Grep,Edit", "--permission-mode", "acceptEdits",
@@ -239,7 +234,16 @@ final class PolishSession {
         let output = Pipe()
         process.standardInput = input
         process.standardOutput = output
-        process.standardError = FileHandle.nullDevice
+        let errors = Pipe()
+        process.standardError = errors
+        // 一直读着, 不然写满了它会卡住。只留最后一段, 起不来时给人看原因
+        errors.fileHandleForReading.readabilityHandler = { [weak self] handle in
+            let data = handle.availableData
+            if data.isEmpty { handle.readabilityHandler = nil }
+            let text = String(decoding: data, as: UTF8.self).trimmingCharacters(in: .whitespacesAndNewlines)
+            guard !text.isEmpty else { return }
+            DispatchQueue.main.async { MainActor.assumeIsolated { self?.log.trouble = String(text.suffix(300)) } }
+        }
         output.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let data = handle.availableData
             if data.isEmpty { handle.readabilityHandler = nil }
@@ -298,7 +302,7 @@ final class PolishSession {
                 }
             case "result":
                 let ok = event["is_error"] as? Bool != true
-                if ok { log.claude = .ready }
+                if ok { log.claude = .ready } else if let reason = event["result"] as? String { log.trouble = String(reason.suffix(300)) }
                 endTurn(ok)
             default: break
             }
@@ -342,6 +346,7 @@ final class Polisher {
     private let characterLimit: Int
     private let timeout: TimeInterval
     private var environment: [String: String]?
+    private var chosen: String?           // 人指定的 claude, 见 findClaude
     let log = SessionLog()
     private var current: PolishSession? { didSet { report() } }   // 在用的
     private var next: PolishSession? { didSet { report() } }      // 后台预热中的, 热好了才换上
@@ -354,7 +359,8 @@ final class Polisher {
     var pid: pid_t? { current?.pid }
 
     /// 一个汉字按一个 token 算, 满 2 万换新会话: 实测到这个量耗时和纠错都没变化。
-    init(folder: DataFolder, characterLimit: Int = 20000, timeout: TimeInterval = 15) {
+    init(folder: DataFolder, claude: String? = nil, characterLimit: Int = 20000, timeout: TimeInterval = 15) {
+        chosen = claude
         self.folder = folder
         self.characterLimit = characterLimit
         self.timeout = timeout
@@ -392,6 +398,15 @@ final class Polisher {
         prepareNext()
     }
 
+    /// 换一个 claude 程序。旧的马上停: 人换它多半就是不想再用旧的那个。
+    func use(_ claude: String?) {
+        chosen = claude
+        log.claude = .unknown
+        next?.close()
+        next = nil
+        dropCurrent()
+    }
+
     /// 人可能刚装好或刚登录: 设置页开着时隔 10 秒再试一次。
     func recheck() {
         if log.claude.isMissing, current == nil, Date().timeIntervalSince(lastStart) > 10 { prepareNext() }
@@ -407,8 +422,9 @@ final class Polisher {
         guard next == nil, let environment else { return }
         lastStart = Date()
         let session: PolishSession
-        do { session = try PolishSession(folder: folder, environment: environment, log: log) } catch {
-            if error is ClaudeNotFound { log.claude = .notInstalled }
+        do { session = try PolishSession(folder: folder, environment: environment, chosen: chosen, log: log) } catch {
+            log.claude = error is ClaudeNotFound ? .notInstalled : .notWorking
+            if !(error is ClaudeNotFound) { log.trouble = describe(error) }
             return failAll()
         }
         next = session
@@ -416,7 +432,9 @@ final class Polisher {
             guard let self, let session, self.next === session else { return }
             session.close()
             self.next = nil
-            if self.current == nil { self.failAll() }   // 不自动重试, 等下一句再起, 免得没登录时不停地起进程
+            guard self.current == nil else { return }
+            if self.log.claude != .signedOut { self.log.claude = .notWorking }
+            self.failAll()   // 不自动重试, 等下一句再起, 免得没登录时不停地起进程
         }
         session.onExit = failed
         session.send("准备好了。", onText: { _ in }, onEnd: { [weak self] ok in
@@ -616,6 +634,8 @@ final class Controller {
     var world: Surroundings
     let settings: Settings
     let history: History
+    let glossary: Glossary
+    private var glossaryReload: DispatchWorkItem?
     var onListening: (Bool) -> Void = { _ in }
     private(set) lazy var holdKey = HoldKey(onPress: { [weak self] in self?.press() }, onRelease: { [weak self] in self?.release() },
                                             onCancel: { [weak self] in self?.cancel() })
@@ -627,6 +647,14 @@ final class Controller {
     init(folder: DataFolder, polisher: Polisher, settings: Settings, world: Surroundings) {
         (self.folder, self.polisher, self.settings, self.world) = (folder, polisher, settings, world)
         history = History(folder.history)
+        glossary = Glossary(folder)
+        // 词表写在会话的系统提示里, 改了就换会话。连着改几条只换一次
+        glossary.onChange = { [weak self] in
+            self?.glossaryReload?.cancel()
+            let work = DispatchWorkItem { self?.reloadGlossary() }
+            self?.glossaryReload = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2, execute: work)
+        }
     }
 
     func press() {
@@ -760,6 +788,13 @@ final class Controller {
         polisher.reload { [weak self] in self?.say(L("Glossary reloaded")) }
     }
 
+    /// 空的就是自己找。
+    func useClaude(_ program: String?) {
+        let program = program?.trimmingCharacters(in: .whitespacesAndNewlines)
+        settings.claude = program?.isEmpty == false ? program : nil
+        polisher.use(settings.claude)
+    }
+
     func restartSession() {
         say(L("Starting a new session"))
         polisher.reload { [weak self] in self?.say(L("New session ready")) }
@@ -817,8 +852,9 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
             try folder.adopt(home.appendingPathComponent(".hold-to-talk"))
             try folder.prepare()
         }
-        controller = Controller(folder: folder, polisher: Polisher(folder: folder),
-                                settings: Settings(store: .standard), world: Surroundings())
+        let settings = Settings(store: .standard)
+        controller = Controller(folder: folder, polisher: Polisher(folder: folder, claude: settings.claude),
+                                settings: settings, world: Surroundings())
         try? controller.history.adopt(folder.oldHistory)
         NSApp.mainMenu = editingMenu()
         controller.onListening = { [weak self] in self?.setIcon(listening: $0) }
@@ -864,14 +900,7 @@ final class MenuBarApp: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc func openSettings() { window.show(.settings) }
     @objc func openSession() { window.show(.session) }
     @objc func askPermission() { Cursor.askPermission() }
-    @objc func openGlossary() {
-        let editor = NSWorkspace.shared.urlForApplication(toOpen: .plainText)
-        if let editor {
-            NSWorkspace.shared.open([controller.folder.glossary], withApplicationAt: editor, configuration: NSWorkspace.OpenConfiguration())
-        } else {
-            NSWorkspace.shared.open(controller.folder.glossary)
-        }
-    }
+    @objc func openGlossary() { window.show(.glossary) }
     @objc func reloadGlossary() {
         controller.reloadGlossary()
     }
@@ -892,7 +921,7 @@ private func buildMenu(_ menu: NSMenu, needsPermission: Bool, holdKey: Shortcut,
     add(L("History…"), #selector(MenuBarApp.openHistory))
     add(L("Settings…"), #selector(MenuBarApp.openSettings))
     menu.addItem(.separator())
-    add(L("Open Glossary"), #selector(MenuBarApp.openGlossary))
+    add(L("Glossary…"), #selector(MenuBarApp.openGlossary))
     add(L("Reload Glossary"), #selector(MenuBarApp.reloadGlossary))
     menu.addItem(.separator())
     add(pid.map { L("Claude session, process \(String($0))…") } ?? L("Claude session not running…"), #selector(MenuBarApp.openSession))
@@ -943,7 +972,9 @@ struct SilentSource: AudioSource {
 ///       | edit:改成什么(改最近一条) | clear
 ///       | hold:fn 或 hold:键码,修饰键(换按住的键) | other(按住 Fn 时又按了别的键) | pasted(按住 Fn 时本程序按了 Command+V)
 ///       | record:键码,修饰标志/键码,修饰标志(录一个新键时依次按下的键)
-///       | history | oldest | settings | session(这四个打开主窗口, 给了 --shots 就截图)
+///       | claude:路径或命令名(空的是自己找)
+///       | add:听成|正确 | replace:现在的正确写法|听成|正确 | delete:正确写法 | confirm:正确写法 | find:在词表页搜什么
+///       | history | oldest | settings | session | glossary(这几个打开主窗口, 给了 --shots 就截图; settings:高 可以把窗口拉高)
 /// 按下和松开走真的热键处理器; 剪贴板用一个私有的; 按 Command+V 和提示音只记日志。
 @MainActor
 func runTest(_ arguments: [String]) async throws {
@@ -987,8 +1018,9 @@ func runTest(_ arguments: [String]) async throws {
         log(text)
         DispatchQueue.main.async { shoot(controller.badge.view) }
     }
-    controller = Controller(folder: folder, polisher: Polisher(folder: folder, characterLimit: limit),
-                            settings: Settings(store: store), world: world)
+    let settings = Settings(store: store)
+    controller = Controller(folder: folder, polisher: Polisher(folder: folder, claude: settings.claude, characterLimit: limit),
+                            settings: settings, world: world)
     controller.settings.typeAtCursor = false
     try controller.history.adopt(folder.oldHistory)
     let window = MainWindow(controller)
@@ -1019,7 +1051,10 @@ func runTest(_ arguments: [String]) async throws {
         controller.settings.modelFailure = describe(error)
     }
     try await warmUpRecognizer()
-    try await until("polishing session ready") { controller.polisher.pid != nil || controller.polisher.log.claude.isMissing }
+    func claudeSettled() async throws {
+        try await until("polishing session ready") { controller.polisher.pid != nil || ![.unknown, .ready].contains(controller.polisher.log.claude) }
+    }
+    try await claudeSettled()
     log("ready, polishing process \(controller.polisher.pid ?? 0), Claude Code \(controller.polisher.log.claude), accessibility \(AXIsProcessTrusted()), input monitoring \(CGPreflightListenEventAccess()), microphone \(AVCaptureDevice.authorizationStatus(for: .audio).rawValue)")
 
     var during: String?, wait = true
@@ -1061,12 +1096,30 @@ func runTest(_ arguments: [String]) async throws {
             let menu = NSMenu()
             buildMenu(menu, needsPermission: controller.settings.needsAccessibility && !permitted, holdKey: controller.settings.holdKey, pid: controller.polisher.pid, target: nil)
             for item in menu.items { log(item.isSeparatorItem ? "----" : item.title) }
+        case "find": controller.glossary.search = value
+        case "claude":
+            controller.useClaude(value)
+            try await claudeSettled()
+            log("Claude Code \(controller.polisher.log.claude), process \(controller.polisher.pid ?? 0), program \(controller.polisher.log.program ?? "none"), trouble: \(controller.polisher.log.trouble ?? "none")")
+        case "add", "replace", "delete", "confirm":   // 词表页上的按钮, 中间那个是现在的正确写法
+            let fields = value.components(separatedBy: "|"), glossary = controller.glossary
+            do {
+                if parts[0] == "add" { try glossary.add(heard: fields[0], right: fields[1]) } else {
+                    guard let entry = glossary.entries.first(where: { $0.right == fields[0] }) else { throw AppError("no such entry") }
+                    switch parts[0] {
+                    case "replace": try glossary.replace(entry, heard: fields[1], right: fields[2])
+                    case "delete": try glossary.delete(entry)
+                    default: try glossary.confirm(entry)
+                    }
+                }
+            } catch { log("refused: \(describe(error))") }
         case "edit":
             try controller.edit(controller.history.all.last!.id, to: value)
             try await until("the edit to settle") { controller.unfinished == 0 }
         case "clear": controller.clearHistory()
-        case "history", "oldest", "settings", "session":
-            window.show(parts[0] == "settings" ? .settings : parts[0] == "session" ? .session : .history)
+        case "history", "oldest", "settings", "session", "glossary":
+            window.show(parts[0] == "settings" ? .settings : parts[0] == "glossary" ? .glossary : parts[0] == "session" ? .session : .history)
+            if let height = Double(value) { window.window.setContentSize(NSSize(width: 820, height: height)) }
             try await Task.sleep(for: .milliseconds(600))
             if parts[0] == "oldest" {
                 func scroller(_ view: NSView) -> NSScrollView? {

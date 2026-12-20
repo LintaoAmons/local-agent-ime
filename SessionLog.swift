@@ -4,9 +4,9 @@ import Foundation
 @MainActor
 final class SessionLog: ObservableObject {
     enum State { case stopped, starting, running(pid_t) }
-    /// 上一次起会话时看到的: 没装, 没登录, 还是能用。
+    /// 上一次起会话时看到的: 没装(找不到), 没登录, 找到了但没回话(例如定制版不认某个参数), 还是能用。
     enum Claude {
-        case unknown, ready, notInstalled, signedOut
+        case unknown, ready, notInstalled, signedOut, notWorking
         var isMissing: Bool { self == .notInstalled || self == .signedOut }
     }
     struct Exchange: Identifiable {
@@ -16,6 +16,8 @@ final class SessionLog: ObservableObject {
     }
     @Published var state = State.stopped
     @Published var claude = Claude.unknown
+    @Published var program: String?   // 用的是哪一个 claude
+    @Published var trouble: String?   // 它报的错
     @Published var instructions = ""
     @Published private(set) var exchanges: [Exchange] = []   // 从早到晚, 最多 50 条
 

@@ -1,4 +1,4 @@
-// 主窗口: History, Settings, Claude Session 三个 tab。
+// 主窗口: History, Glossary(在 Glossary.swift), Settings, Claude Session 四个 tab。
 import AppKit
 import Combine
 import ServiceManagement
@@ -11,6 +11,8 @@ final class Settings: ObservableObject {
     @Published var holdKey: Shortcut {
         didSet { holdKey == .standard ? store?.removeObject(forKey: "holdKey") : store?.set(holdKey.stored, forKey: "holdKey") }
     }
+    /// 人指定的 Claude Code 路径或命令名, nil 是自己找。
+    @Published var claude: String? { didSet { store?.set(claude, forKey: "claude") } }
     @Published var clash: Clash?
     @Published var permitted = true
     @Published var startsAtLogin = false
@@ -22,6 +24,7 @@ final class Settings: ObservableObject {
     init(store: UserDefaults?) {
         self.store = store
         holdKey = Shortcut(stored: store?.object(forKey: "holdKey")) ?? .standard
+        claude = store?.string(forKey: "claude")
         typeAtCursor = store?.object(forKey: "typeAtCursor") as? Bool ?? true   // 默认打到光标处, 人关掉过就听人的
     }
 
@@ -32,7 +35,7 @@ final class Settings: ObservableObject {
     }
 }
 
-enum Tab: Hashable { case history, settings, session }
+enum Tab: Hashable { case history, glossary, settings, session }
 
 @MainActor
 final class MainWindow {
@@ -63,7 +66,9 @@ final class MainWindow {
             TabView(selection: $selection.tab) {
                 HistoryView(history: controller.history, settings: controller.settings, controller: controller)
                     .tabItem { Text(L("History")) }.tag(Tab.history)
-                SettingsView(settings: controller.settings, log: controller.polisher.log, controller: controller)
+                GlossaryView(glossary: controller.glossary)
+                    .tabItem { Text(L("Glossary")) }.tag(Tab.glossary)
+                SettingsView(settings: controller.settings, log: controller.polisher.log, glossary: controller.glossary, controller: controller) { selection.tab = .glossary }
                     .tabItem { Text(L("Settings")) }.tag(Tab.settings)
                 SessionView(log: controller.polisher.log, controller: controller)
                     .tabItem { Text(L("Claude Session")) }.tag(Tab.session)
@@ -199,8 +204,11 @@ private struct Row: View {
 private struct SettingsView: View {
     @ObservedObject var settings: Settings
     @ObservedObject var log: SessionLog
+    @ObservedObject var glossary: Glossary
     let controller: Controller
+    let openGlossary: () -> Void
     @State private var clearing = false
+    @State private var claude = ""
     @StateObject private var recorder = ShortcutRecorder()
     private let tick = Timer.publish(every: 1, on: .main, in: .common).autoconnect()
 
@@ -237,19 +245,26 @@ private struct SettingsView: View {
                     switch log.claude {
                     case .unknown: Text(L("Checking Claude Code"))
                     case .ready: Text(L("Claude Code, signed in"))
-                    case .notInstalled: Text(L("Claude Code is not installed")).foregroundStyle(.red)
+                    case .notInstalled: Text(settings.claude == nil ? L("Claude Code is not installed") : L("Claude Code was not found")).foregroundStyle(.red)
                     case .signedOut: Text(L("Claude Code is not signed in")).foregroundStyle(.red)
+                    case .notWorking: Text(L("Claude Code was found but does not answer")).foregroundStyle(.red)
                     }
                 }
-                if log.claude.isMissing {
-                    HStack {
-                        Text(log.claude == .signedOut
-                             ? L("Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in.")
-                             : L("Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in."))
-                            .font(.caption).foregroundStyle(.secondary)
-                        Spacer()
-                        Link(L("How to install and sign in"), destination: URL(string: "https://code.claude.com/docs/en/setup")!)
-                    }
+                claudeHelp
+                TextField(L("Claude Code program"), text: $claude, prompt: Text(L("Found automatically")))
+                    .textFieldStyle(.roundedBorder).onSubmit { useClaude(claude) }
+                HStack {
+                    Button(L("Use This")) { useClaude(claude) }.disabled(claude == settings.claude ?? "")
+                    Button(L("Choose…"), action: chooseClaude)
+                    Button(L("Find Automatically")) { useClaude("") }.disabled(settings.claude == nil)
+                }
+                Text(L("Only needed if yours has another name or location, for example a version made by your company. Enter a path or a command name. Shell aliases are not seen."))
+                    .font(.caption).foregroundStyle(.secondary)
+            }
+            Section {
+                LabeledContent(L("Glossary")) {
+                    Text(String(glossary.entries.count)).monospacedDigit()
+                    Button(L("Open"), action: openGlossary)
                 }
             }
             Section {
@@ -267,10 +282,47 @@ private struct SettingsView: View {
             Button(L("Delete All"), role: .destructive) { controller.clearHistory() }
             Button(L("Cancel"), role: .cancel) {}
         }
-        .onAppear(perform: refresh)
+        .onAppear { claude = settings.claude ?? ""; refresh() }
+        .onChange(of: settings.claude) { claude = settings.claude ?? "" }
         .onDisappear(perform: recorder.cancel)
         .onReceive(NotificationCenter.default.publisher(for: NSWindow.didResignKeyNotification)) { _ in recorder.cancel() }
         .onReceive(tick) { _ in refresh() }   // 人在系统设置里勾上权限, 这里一秒内跟上
+    }
+
+    /// 用的是哪一个程序; 用不了时怎么办。
+    @ViewBuilder private var claudeHelp: some View {
+        if let program = log.program {
+            Text(program).font(.caption).foregroundStyle(.secondary).textSelection(.enabled)
+        }
+        if log.claude == .notWorking {
+            if let trouble = log.trouble { Text(trouble).font(.caption.monospaced()).foregroundStyle(.red).textSelection(.enabled) }
+            Text(L("Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab."))
+                .font(.caption).foregroundStyle(.secondary)
+        } else if log.claude == .notInstalled, let chosen = settings.claude {
+            Text(L("There is no program at “\(chosen)”. Your words are typed as recognized, without polishing."))
+                .font(.caption).foregroundStyle(.red)
+        } else if log.claude.isMissing {
+            HStack {
+                Text(log.claude == .signedOut
+                     ? L("Your words are typed as recognized, without polishing. To turn it on, run claude in Terminal and sign in.")
+                     : L("Your words are typed as recognized, without polishing. To turn it on, install Claude Code, then run claude in Terminal and sign in."))
+                    .font(.caption).foregroundStyle(.secondary)
+                Spacer()
+                Link(L("How to install and sign in"), destination: URL(string: "https://code.claude.com/docs/en/setup")!)
+            }
+        }
+    }
+
+    private func useClaude(_ program: String) {
+        controller.useClaude(program)
+        claude = settings.claude ?? ""   // 去掉了首尾空格, 或者本来就没变
+    }
+
+    private func chooseClaude() {
+        let panel = NSOpenPanel()
+        panel.showsHiddenFiles = true     // 多半在 ~/.local 这类隐藏文件夹里
+        panel.resolvesAliases = false     // 留着符号链接, 它升级后才跟得上
+        if panel.runModal() == .OK, let url = panel.url { useClaude(url.path) }
     }
 
     @ViewBuilder private var holdKey: some View {
@@ -315,6 +367,7 @@ private struct SettingsView: View {
         if settings.clash != clash { settings.clash = clash }
         if NSApp.isActive { controller.polisher.recheck() }   // 窗口关着时不去反复起进程
         let permitted = controller.world.cursorPermitted(), login = SMAppService.mainApp.status == .enabled
+        glossary.refresh()
         if settings.permitted != permitted { settings.permitted = permitted }
         if settings.startsAtLogin != login { settings.startsAtLogin = login }
     }

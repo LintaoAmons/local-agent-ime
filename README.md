@@ -19,6 +19,8 @@ Local Agent IME recognizes speech on your Mac, with a built-in model that handle
 
 In one sentence: on a computer where cloud voice tools are not an option, it uses the agent you are already allowed to use to turn casual, mixed-language speech into clean text.
 
+Why only Claude Code: the app was made for company computers where Claude Code, sometimes a customized in-house version, is the only agent allowed. If yours has another name or location, [tell the app where it is](#which-claude-code-it-uses).
+
 Polishing is not local: the recognized text, but never the audio, goes to the service your Claude Code is signed in to. See [Data and privacy](#data-and-privacy).
 
 ## How it compares
@@ -52,7 +54,7 @@ If your company allows one of them, it may well suit you better. If you need eve
 - If the model cannot be loaded, the app falls back to the dictation built into macOS and says so in Settings.
 - The recognized text is sent to a background Claude Code session (Sonnet), which fixes misheard words, adds punctuation and drops filler words. If Claude Code is not installed or not signed in, the recognized text is typed as it is. If polishing fails for another reason or takes over 15 seconds, the recognized text stays in the clipboard and is not typed, because you may have moved to another window by then.
 - The polished text is also typed at the cursor, by pressing Command+V for you. It never presses Return. To only copy, change Polished text in Settings.
-- A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice.
+- A plain-text glossary helps with your own terms. Say "Correction, X is Y" or "纠正，X 是 Y" to add one by voice, or edit it in the Glossary tab.
 
 ## The key to hold
 
@@ -63,6 +65,14 @@ Control+Option+Space is the default. In Settings, under Key to hold while speaki
 - **Restore Default** goes back to Control+Option+Space.
 
 Settings also warns when macOS already uses the combination or when other apps commonly do. It cannot see which shortcuts your other apps have actually set.
+
+## Which Claude Code it uses
+
+The app looks for a program named `claude` in the `PATH` your login shell sets up, then in `~/.local/bin`, `/opt/homebrew/bin` and `/usr/local/bin`. Settings shows which one it uses.
+
+If yours has another name or is somewhere else, enter its path or command name in Settings, under Claude Code program. Shell aliases and functions are not seen, so enter what the alias points to. Once you set a program, the app never falls back to another one, so your words do not go to a different service by accident.
+
+A customized version has to accept the same command-line options as the official one. If it does not, Settings shows the error it gave.
 
 ## Languages
 
@@ -85,12 +95,14 @@ To add a language, add files only, no code:
 
 ## History and teaching it
 
-The menu opens a window with three tabs: History, Settings and Claude Session. History lists everything you said, newest first, with search: the recognized text on the left, the polished text on the right.
+The menu opens a window with four tabs: History, Glossary, Settings and Claude Session. History lists everything you said, newest first, with search: the recognized text on the left, the polished text on the right.
 
 There are two ways to teach it:
 
 - **A word it mishears**: say "Correction, X is Y". This adds a glossary entry, which helps both recognition and polishing.
 - **How you want things written**: click the polished text in History, change it, and confirm. The session is told what you changed and follows the wording, tone and punctuation from then on. Something you add to a single sentence stays with that sentence. If the edit also fixes a misheard word, the session may add it to the glossary under "Learned".
+
+Glossary shows every entry as a table, with search. You can add, change and delete entries, and confirm the ones the session learned by itself. Show in Finder takes you to the file. Only the lines you change are rewritten; the rest of the file stays as it is.
 
 Claude Session shows whether the polishing session is running, what was sent to it and what it replied, most recent first, kept in memory only. You can watch but not type: the session is a background process that talks to the app through pipes, so there is no screen to bring up in Terminal. If it gets stuck, choose Start a New Session.
 
@@ -138,7 +150,7 @@ To run the automated check, which uses no microphone, your real clipboard or oth
 Everything is kept in `~/.local-agent-ime`:
 
 - `CLAUDE.md`: the polishing instructions, written in Chinese
-- `glossary.txt`: your glossary. After editing, choose Reload Glossary in the menu.
+- `glossary.txt`: your glossary, one entry per line: `misheard=correct`, or only the correct spelling. After editing it in another app, choose Reload Glossary in the menu.
 - `history.jsonl`: everything you said, one JSON object per line, kept until you choose Clear History in Settings. Fields: `time`, `raw` (recognized), `polished`, `typed` (what was typed at the cursor), `glossary` (the entry saved by a correction), `edited` and `editedAt`. A field with nothing in it is left out.
 
 These files stay on this Mac and the app uploads them nowhere. Polishing does use Claude Code, though, so what you say, your glossary, your edits, and any history the session reads to find patterns are sent to the service your Claude Code is logged in to. The app itself has no telemetry.
@@ -162,6 +174,8 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 **解决什么问题**：在公司受管控的电脑上想用说话代替打字，两条常见的路都不好走。系统自带的听写一次只认一种语言，要自己切换，中英混说就乱，出来的还是口语原话；很多好用的语音输入工具要把声音和文字传到它们的云端，公司可能不让装、不让登录。本工具在本机识别，自带听得懂中英混说的模型，识别不联网；润色交给这台电脑上你已经被允许用的 agent(现在是 Claude Code)，结果直接打到光标处。已经在用 Claude Code 的话，不新增外部服务和账号。
 
 一句话：在不能用云端语音工具的电脑上，用你已经被允许的 agent，把随口说的中英混杂的话变成干净的文字。
+
+为什么只支持 Claude Code：它是为公司电脑做的，那里可能只许用 Claude Code，有的还是内网定制版。你的 Claude Code 换了名字或位置时，可以在设置里指定。
 
 润色不在本机：识别出的文字(不含声音)会发给 Claude Code 登录的那个服务。
 
@@ -191,7 +205,11 @@ Mac 菜单栏小程序。它不是系统登记的输入法，不会出现在系�
 
 **从源码编译**：装好 Xcode 或 Command Line Tools，运行 `./build.sh`(第一次会下载模型和推理库，约 160 MB，按校验和核对)，再 `open "build/Local Agent IME.app"`。自己编译的是临时签名，每次重新编译后，系统可能重新要权限；辅助功能列表里有旧的一条时，先删掉再加(没有验证过)。
 
-**历史**：菜单栏点开的窗口里有历史、设置和 Claude 会话三页。Claude 会话那页能看到润色会话在不在跑、最近收发了什么，只能看，卡住了可以换一个新的。历史按时间倒序，可以搜索，左边识别原文，右边润色后。点右边的文字可以改，确认后会告诉润色会话，它以后照你的写法来；只属于某一句的内容不会带到别的话里。单个词听错，用「纠正，X 是 Y」改词表更合适，识别和润色都用得上。历史存在 `~/.local-agent-ime/history.jsonl`，只在这台 Mac 上，在设置里可以清空；但润色会话读到的内容会发给 Claude Code 登录的那个服务。
+**历史**：菜单栏点开的窗口里有历史、词表、设置和 Claude 会话四页。Claude 会话那页能看到润色会话在不在跑、最近收发了什么，只能看，卡住了可以换一个新的。历史按时间倒序，可以搜索，左边识别原文，右边润色后。点右边的文字可以改，确认后会告诉润色会话，它以后照你的写法来；只属于某一句的内容不会带到别的话里。单个词听错，用「纠正，X 是 Y」改词表更合适，识别和润色都用得上。历史存在 `~/.local-agent-ime/history.jsonl`，只在这台 Mac 上，在设置里可以清空；但润色会话读到的内容会发给 Claude Code 登录的那个服务。
+
+**词表**：词表页把 `~/.local-agent-ime/glossary.txt` 显示成表格，可以搜索、添加、修改、删除，也可以把会话自己学到的词确认下来；「在访达中显示」能找到原文件。只改动你改的那一行，改完自动生效。用别的程序改了文件，要在菜单里点「重新载入词表」。
+
+**用哪个 Claude Code**：先在登录 shell 的 `PATH` 里找名叫 `claude` 的程序，再找 `~/.local/bin`、`/opt/homebrew/bin` 和 `/usr/local/bin`，设置里会写明用的是哪个。换了名字或位置的，在设置的「Claude Code 程序」里填路径或命令名；shell 别名认不出来，要填它指向的程序。指定之后不会退回去用别的。定制版要认得官方版的命令行参数，不认时设置里会显示它报的错。
 
 **开机自启**：在设置里打开「登录时自动启动」。打开之后不要移动应用的位置。
 

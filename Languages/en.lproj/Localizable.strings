@@ -101,7 +101,6 @@
 "Cannot type at the cursor. Allow Accessibility…" = "Cannot type at the cursor. Allow Accessibility…";
 "History…" = "History…";
 "Settings…" = "Settings…";
-"Open Glossary" = "Open Glossary";
 "Reload Glossary" = "Reload Glossary";
 "Start at Login" = "Start at Login";
 "Quit" = "Quit";
@@ -145,3 +144,30 @@
 "Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key." = "Raycast, Alfred and ChatGPT often use %@ too. If you have one of them, change it there or pick another key.";
 "Many apps have shortcuts like %@. While it is chosen here, other apps will not get it." = "Many apps have shortcuts like %@. While it is chosen here, other apps will not get it.";
 "%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not." = "%@ may type a special character or move the cursor in other apps. While it is chosen here, it will not.";
+
+/* Glossary tab, and which Claude Code to use */
+"Glossary" = "Glossary";
+"Glossary…" = "Glossary…";
+"Heard as" = "Heard as";
+"Correct spelling" = "Correct spelling";
+"Add…" = "Add…";
+"Save" = "Save";
+"Delete" = "Delete";
+"Optional" = "Optional";
+"Open" = "Open";
+"Show in Finder" = "Show in Finder";
+"Helps both recognition and polishing. Changes here take effect by themselves. After editing the file in another app, choose Reload Glossary in the menu." = "Helps both recognition and polishing. Changes here take effect by themselves. After editing the file in another app, choose Reload Glossary in the menu.";
+"No entries yet. Add one here, or hold the key and say “Correction, X is Y”." = "No entries yet. Add one here, or hold the key and say “Correction, X is Y”.";
+"This entry was just changed elsewhere. Please try again." = "This entry was just changed elsewhere. Please try again.";
+"This is already in the glossary." = "This is already in the glossary.";
+"An entry cannot start with #, and only the correct spelling of a misheard word can contain =." = "An entry cannot start with #, and only the correct spelling of a misheard word can contain =.";
+"Claude Code program" = "Claude Code program";
+"Found automatically" = "Found automatically";
+"Use This" = "Use This";
+"Choose…" = "Choose…";
+"Find Automatically" = "Find Automatically";
+"Only needed if yours has another name or location, for example a version made by your company. Enter a path or a command name. Shell aliases are not seen." = "Only needed if yours has another name or location, for example a version made by your company. Enter a path or a command name. Shell aliases are not seen.";
+"Claude Code was found but does not answer" = "Claude Code was found but does not answer";
+"Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab." = "Check your connection, or choose another program below. To try again, start a new session in the Claude Session tab.";
+"There is no program at “%@”. Your words are typed as recognized, without polishing." = "There is no program at “%@”. Your words are typed as recognized, without polishing.";
+"Claude Code was not found" = "Claude Code was not found";
